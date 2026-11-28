@@ -77,6 +77,8 @@ object Speaker {
         return null
     }
 
+    fun isPlaying(): Boolean = player?.isPlaying == true
+
     fun stop() {
         try { player?.stop() } catch (_: Exception) {}
         player?.release()

@@ -1,0 +1,110 @@
+package com.pratiksha.ai
+
+import android.content.Context
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
+
+/** Live mode: sunna, jawab dena, bolkar sunana, phir dobara sunna. */
+object LiveSession {
+    private val main = Handler(Looper.getMainLooper())
+
+    /** Ek baar sunta hai. Khaali string ka matlab kuch sunai nahi diya. */
+    suspend fun listenOnce(ctx: Context): String = suspendCancellableCoroutine { cont ->
+        main.post {
+            if (!cont.isActive) return@post
+            if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+                cont.resume("")
+                return@post
+            }
+            val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+            fun finish(text: String) {
+                r.destroy()
+                if (cont.isActive) cont.resume(text)
+            }
+            r.setRecognitionListener(object : RecognitionListener {
+                override fun onResults(results: Bundle?) {
+                    finish(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+                }
+                override fun onError(error: Int) = finish("")
+                override fun onReadyForSpeech(params: Bundle?) {}
+                override fun onBeginningOfSpeech() {}
+                override fun onRmsChanged(rmsdB: Float) {}
+                override fun onBufferReceived(buffer: ByteArray?) {}
+                override fun onEndOfSpeech() {}
+                override fun onPartialResults(partialResults: Bundle?) {}
+                override fun onEvent(eventType: Int, params: Bundle?) {}
+            })
+            cont.invokeOnCancellation {
+                main.post {
+                    try {
+                        r.cancel()
+                        r.destroy()
+                    } catch (_: Exception) {
+                    }
+                }
+            }
+            r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+            })
+        }
+    }
+
+    /** Awaaz khatam hone tak ruko, taaki Paruu apni hi awaaz na sune. */
+    private suspend fun waitWhileSpeaking() {
+        delay(300)
+        while (Speaker.isPlaying()) delay(200)
+    }
+
+    /** Live loop. Cancel hone par ruk jata hai aur awaaz bhi band ho jati hai. */
+    suspend fun run(
+        ctx: Context,
+        voiceOn: () -> Boolean,
+        onUser: (String) -> Unit,
+        onBot: (String) -> Unit,
+        onMood: (String) -> Unit,
+        onStop: () -> Unit
+    ) {
+        try {
+            while (true) {
+                val heard = listenOnce(ctx).trim()
+                if (heard.isEmpty()) {
+                    delay(400)
+                    continue
+                }
+                val low = heard.lowercase()
+                if (low.contains("band karo") || low.contains("live band") || low == "bye") {
+                    onUser(heard)
+                    onBot("Theek hai, live band kar diya. Jab chaho mic dabaana.")
+                    onStop()
+                    return
+                }
+                onUser(heard)
+                val cmd = PratikshaActions.run(ctx, heard)
+                if (cmd != null) {
+                    onBot(cmd)
+                    if (voiceOn()) Speaker.speak(ctx, cmd)?.let(onBot)
+                } else {
+                    val (reply, mood) = AiClient.ask(ctx, heard)
+                    onBot(reply)
+                    if (mood.isNotBlank()) onMood(AiClient.moodLabel(mood))
+                    if (voiceOn() && mood.isNotBlank()) {
+                        Speaker.speak(ctx, reply, AiClient.styleFor(mood))?.let(onBot)
+                    }
+                }
+                waitWhileSpeaking()
+            }
+        } finally {
+            Speaker.stop()
+        }
+    }
+}

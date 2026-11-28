@@ -131,6 +131,7 @@ fun HomeScreen() {
     var showGesture by remember { mutableStateOf(false) }
     var showMenu by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(true) }
+    var live by remember { mutableStateOf(false) }
     var userMood by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf(clockNow()) }
 
@@ -188,6 +189,35 @@ fun HomeScreen() {
         if (has) listenNow() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
     }
 
+    fun toggleLive() {
+        if (live) {
+            live = false
+            toast("Live band ho gaya")
+            return
+        }
+        val has = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (!has) {
+            micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            return
+        }
+        live = true
+        toast("Live on. Ab bolo. 'band karo' bolkar rok sakte ho")
+    }
+
+    LaunchedEffect(live) {
+        if (live) {
+            LiveSession.run(
+                ctx = context,
+                voiceOn = { voiceOn },
+                onUser = { t -> messages.add(Msg(true, t)); tab = 3 },
+                onBot = { t -> messages.add(Msg(false, t)) },
+                onMood = { m -> userMood = m },
+                onStop = { live = false }
+            )
+        }
+    }
+
     val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
         if (uri != null) messages.add(Msg(true, "📎 File: ${uri.lastPathSegment ?: "file"}"))
     }
@@ -204,7 +234,7 @@ fun HomeScreen() {
             input = input,
             onInput = { input = it },
             onSend = { submit(input) },
-            onMic = { startVoice() },
+            onMic = { toggleLive() },
             onAttach = { fileLauncher.launch("*/*") },
             onMenu = { showMenu = true },
             onBell = { toast("Abhi koi notification nahi hai") },
@@ -323,7 +353,7 @@ fun HomeScreen() {
                         .size(56.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(CardBg)
-                        .clickable { startVoice() },
+                        .clickable { toggleLive() },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("🎙", fontSize = 22.sp)
@@ -345,7 +375,7 @@ fun HomeScreen() {
             value = input,
             onChange = { input = it },
             onSend = { submit(input) },
-            onMic = { startVoice() },
+            onMic = { toggleLive() },
             onAttach = { fileLauncher.launch("*/*") }
         )
 
@@ -367,7 +397,7 @@ fun HomeScreen() {
                 onChat = { tab = 3 },
                 onScan = { openCamera() },
                 onYaadein = { showNotes = true },
-                onMic = { startVoice() }
+                onMic = { toggleLive() }
             )
         }
     }
