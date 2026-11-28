@@ -129,7 +129,7 @@ fun HomeScreen() {
     var showSettings by remember { mutableStateOf(false) }
     var showNotes by remember { mutableStateOf(false) }
     var showGesture by remember { mutableStateOf(false) }
-    var menuOpen by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(true) }
     var userMood by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf(clockNow()) }
@@ -208,18 +208,10 @@ fun HomeScreen() {
     ) {
         if (!fullscreen) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    Text(
-                        "≡", color = Color.White, fontSize = 30.sp,
-                        modifier = Modifier.clickable { menuOpen = true }.padding(4.dp)
-                    )
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; showSettings = true })
-                        DropdownMenuItem(text = { Text("Yaadein") }, onClick = { menuOpen = false; showNotes = true })
-                        DropdownMenuItem(text = { Text("Update check karo") }, onClick = { menuOpen = false; UpdateManager.checkAndUpdate(context) })
-                        DropdownMenuItem(text = { Text("Naya chat") }, onClick = { menuOpen = false; clearChat() })
-                    }
-                }
+                Text(
+                    "≡", color = Color.White, fontSize = 30.sp,
+                    modifier = Modifier.clickable { showMenu = true }.padding(4.dp)
+                )
                 Spacer(Modifier.weight(1f))
                 Text("Pratiksha", color = Color.White, fontSize = 22.sp)
                 Spacer(Modifier.weight(1f))
@@ -372,6 +364,14 @@ fun HomeScreen() {
     }
     if (showGesture) {
         GestureDialog(onDismiss = { showGesture = false })
+    }
+    if (showMenu) {
+        MenuScreen(
+            onDismiss = { showMenu = false },
+            onHome = { tab = 0 },
+            onSettings = { showSettings = true },
+            onYaadein = { showNotes = true }
+        )
     }
 }
 
