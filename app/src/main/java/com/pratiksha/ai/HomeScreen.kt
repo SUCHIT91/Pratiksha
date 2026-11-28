@@ -469,7 +469,7 @@ private fun MoodCard(mood: String, replies: Int) {
         Text("◉", color = Cyan, fontSize = 18.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text(if (AppState.listening) "LOVE IS LISTENING" else "LOVE IS SPEAKING", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text(if (AppState.listening) "Paruu sun rahi hai" else if (AppState.speaking) "Paruu bol rahi hai" else "LOVE IS SPEAKING", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(
                 when {
                     AppState.listening -> "Sun rahi hoon..."
