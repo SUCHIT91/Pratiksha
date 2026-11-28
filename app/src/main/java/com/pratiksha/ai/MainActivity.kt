@@ -10,9 +10,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -31,7 +29,6 @@ data class Msg(val mine: Boolean, val text: String)
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        Speaker.init(this)
         setContent {
             MaterialTheme(
                 colorScheme = darkColorScheme(
@@ -51,17 +48,16 @@ fun PratikshaScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
-    val messages = remember {
-        mutableStateListOf(Msg(false, "Main Pratiksha hoon. Bolo, kaise help karun?"))
-    }
+    val messages = remember { mutableStateListOf(Msg(false, "Main Pratiksha hoon. Bolo, kaise help karun?")) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(true) }
 
     var groqKey by remember { mutableStateOf(Prefs.get(context, "groq_key")) }
-    var selectedVoice by remember { mutableStateOf(Prefs.get(context, "tts_voice")) }
-    var voiceList by remember { mutableStateOf(Speaker.voiceNames()) }
+    var geminiKey by remember { mutableStateOf(Prefs.get(context, "gemini_key")) }
+    var geminiVoice by remember { mutableStateOf(Prefs.get(context, "gemini_voice").ifBlank { "Kore" }) }
+    var geminiStyle by remember { mutableStateOf(Prefs.get(context, "gemini_style")) }
 
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when (hour) {
@@ -122,33 +118,43 @@ fun PratikshaScreen() {
                 OutlinedTextField(
                     value = groqKey,
                     onValueChange = { groqKey = it },
-                    label = { Text("Groq API key") },
+                    label = { Text("Groq API key (jawab ke liye)") },
                     visualTransformation = PasswordVisualTransformation(),
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                Text("Awaaz chuno (Hindi/English)", color = Color(0xFFB0A8D6), fontSize = 14.sp)
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 200.dp)
-                        .verticalScroll(rememberScrollState())
-                ) {
-                    voiceList.forEach { name ->
-                        TextButton(onClick = {
-                            selectedVoice = name
-                            Prefs.set(context, "tts_voice", name)
-                        }) {
-                            Text(if (name == selectedVoice) "✓ $name" else name)
-                        }
-                    }
-                }
-                Button(onClick = { voiceList = Speaker.voiceNames() }, modifier = Modifier.fillMaxWidth()) {
-                    Text("Awaaz list refresh karo")
-                }
+                OutlinedTextField(
+                    value = geminiKey,
+                    onValueChange = { geminiKey = it },
+                    label = { Text("Gemini API key (awaaz ke liye)") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = geminiVoice,
+                    onValueChange = { geminiVoice = it },
+                    label = { Text("Voice naam") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Options: Kore, Aoede, Puck, Charon, Zephyr, Leda",
+                    color = Color(0xFFB0A8D6),
+                    fontSize = 12.sp
+                )
+                OutlinedTextField(
+                    value = geminiStyle,
+                    onValueChange = { geminiStyle = it },
+                    label = { Text("Emotion style (khaali chhodo to default)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Button(
                     onClick = {
                         Prefs.set(context, "groq_key", groqKey)
+                        Prefs.set(context, "gemini_key", geminiKey)
+                        Prefs.set(context, "gemini_voice", geminiVoice)
+                        Prefs.set(context, "gemini_style", geminiStyle)
                         showSettings = false
                     },
                     modifier = Modifier.fillMaxWidth()

@@ -1,41 +1,105 @@
 package com.pratiksha.ai
 
 import android.content.Context
-import android.speech.tts.TextToSpeech
-import java.util.Locale
+import android.media.MediaPlayer
+import android.util.Base64
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.ByteArrayOutputStream
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
 
-/** Android ki built-in awaaz. Free hai, API key ki zaroorat nahi. */
+/** Gemini ki awaaz. Key sirf phone ki Settings mein save hoti hai. */
 object Speaker {
-    private var tts: TextToSpeech? = null
-    private var ready = false
+    private var player: MediaPlayer? = null
+    private const val MODEL = "gemini-2.5-flash-preview-tts"
+    private const val DEFAULT_STYLE = "Say warmly and gently, with emotion, like a caring friend"
 
-    fun init(ctx: Context) {
-        if (tts != null) return
-        tts = TextToSpeech(ctx.applicationContext) { status ->
-            ready = status == TextToSpeech.SUCCESS
-            if (ready) tts?.language = Locale("hi", "IN")
+    /** null = sab theek, string = error message */
+    suspend fun speak(ctx: Context, text: String): String? {
+        val key = Prefs.get(ctx, "gemini_key")
+        if (key.isBlank()) return "Settings mein Gemini API key daalo."
+        val voice = Prefs.get(ctx, "gemini_voice").ifBlank { "Kore" }
+        val style = Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
+
+        val result: Pair<File?, String?> = withContext(Dispatchers.IO) {
+            try {
+                val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+                    .openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 15_000
+                    readTimeout = 60_000
+                    setRequestProperty("Content-Type", "application/json")
+                    setRequestProperty("x-goog-api-key", key)
+                }
+                val body = JSONObject()
+                    .put(
+                        "contents", JSONArray().put(
+                            JSONObject().put(
+                                "parts", JSONArray().put(JSONObject().put("text", "$style: $text"))
+                            )
+                        )
+                    )
+                    .put(
+                        "generationConfig", JSONObject()
+                            .put("responseModalities", JSONArray().put("AUDIO"))
+                            .put(
+                                "speechConfig", JSONObject().put(
+                                    "voiceConfig", JSONObject().put(
+                                        "prebuiltVoiceConfig", JSONObject().put("voiceName", voice)
+                                    )
+                                )
+                            )
+                    )
+                conn.outputStream.use { it.write(body.toString().toByteArray()) }
+
+                if (conn.responseCode !in 200..299) {
+                    return@withContext Pair(null, "Gemini awaaz error (code ${conn.responseCode}). Key, voice naam ya limit check karo.")
+                }
+                val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                val data = json.getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
+                    .getJSONObject("inlineData").getString("data")
+                val pcm = Base64.decode(data, Base64.DEFAULT)
+                val file = File(ctx.cacheDir, "pratiksha.wav")
+                file.writeBytes(wav(pcm, 24000))
+                Pair(file, null)
+            } catch (e: Exception) {
+                Pair(null, "Awaaz connect nahi hui (${e.message})")
+            }
+        }
+        result.second?.let { return it }
+        withContext(Dispatchers.Main) { play(result.first!!.absolutePath) }
+        return null
+    }
+
+    private fun play(path: String) {
+        try {
+            player?.release()
+            player = MediaPlayer().apply {
+                setDataSource(path)
+                prepare()
+                start()
+            }
+        } catch (_: Exception) {
         }
     }
 
-    /** Hindi aur English ki sab installed voices ke naam. */
-    fun voiceNames(): List<String> =
-        tts?.voices
-            ?.filter { it.locale.language == "hi" || it.locale.language == "en" }
-            ?.map { it.name }
-            ?.sorted()
-            ?: emptyList()
-
-    private fun applyVoice(ctx: Context) {
-        val name = Prefs.get(ctx, "tts_voice")
-        tts?.voices?.find { it.name == name }?.let { tts?.voice = it }
-    }
-
-    /** null = sab theek, string = error message */
-    fun speak(ctx: Context, text: String): String? {
-        init(ctx)
-        if (!ready) return "Awaaz engine abhi ready nahi hai. 2 second baad dobara bhejo."
-        applyVoice(ctx)
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pratiksha")
-        return null
+    /** Gemini ka raw PCM audio WAV header ke saath, taaki MediaPlayer chala sake. */
+    private fun wav(pcm: ByteArray, rate: Int): ByteArray {
+        val out = ByteArrayOutputStream()
+        val channels = 1
+        val bits = 16
+        fun int(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte(), (v shr 16).toByte(), (v shr 24).toByte())
+        fun short(v: Int) = byteArrayOf(v.toByte(), (v shr 8).toByte())
+        out.write("RIFF".toByteArray()); out.write(int(36 + pcm.size))
+        out.write("WAVEfmt ".toByteArray()); out.write(int(16)); out.write(short(1)); out.write(short(channels))
+        out.write(int(rate)); out.write(int(rate * channels * bits / 8)); out.write(short(channels * bits / 8)); out.write(short(bits))
+        out.write("data".toByteArray()); out.write(int(pcm.size)); out.write(pcm)
+        return out.toByteArray()
     }
 }
