@@ -308,7 +308,7 @@ fun HomeScreen() {
                 .background(Color.Transparent)
         ) {
             if (artMode) {
-                ArtPanel(Modifier.fillMaxSize())
+                ArtPanel(Modifier.fillMaxSize(), live)
             } else {
                 LazyColumn(
                     state = listState,
@@ -438,7 +438,7 @@ private fun SmallBtn(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ArtPanel(modifier: Modifier) {
+private fun ArtPanel(modifier: Modifier, online: Boolean) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
@@ -454,7 +454,7 @@ private fun ArtPanel(modifier: Modifier) {
             )
         }
         Text(
-            "● SYSTEM ONLINE", color = Muted, fontSize = 13.sp, letterSpacing = 3.sp,
+            if (online) "● SYSTEM ONLINE" else "● SYSTEM OFFLINE", color = Muted, fontSize = 13.sp, letterSpacing = 3.sp,
             modifier = Modifier.padding(top = 8.dp)
         )
     }
@@ -469,9 +469,14 @@ private fun MoodCard(mood: String, replies: Int) {
         Text("◉", color = Cyan, fontSize = 18.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("LOVE IS SPEAKING", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text(if (AppState.listening) "LOVE IS LISTENING" else "LOVE IS SPEAKING", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(
-                if (mood.isBlank()) "Your AI companion is ready" else "Aapka mood: $mood (andaaza)",
+                when {
+                    AppState.listening -> "Sun rahi hoon..."
+                    AppState.speaking -> "Bol rahi hoon..."
+                    mood.isBlank() -> "Your AI companion is ready"
+                    else -> "Aapka mood: $mood (andaaza)"
+                },
                 color = Muted, fontSize = 13.sp
             )
         }

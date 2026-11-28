@@ -76,7 +76,9 @@ object LiveSession {
     ) {
         try {
             while (true) {
+                AppState.listening = true
                 val heard = listenOnce(ctx).trim()
+                AppState.listening = false
                 if (heard.isEmpty()) {
                     delay(400)
                     continue
@@ -104,6 +106,7 @@ object LiveSession {
                 waitWhileSpeaking()
             }
         } finally {
+            AppState.listening = false
             Speaker.stop()
         }
     }

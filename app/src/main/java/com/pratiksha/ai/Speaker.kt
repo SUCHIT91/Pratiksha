@@ -83,6 +83,7 @@ object Speaker {
         try { player?.stop() } catch (_: Exception) {}
         player?.release()
         player = null
+        AppState.speaking = false
     }
 
     private fun play(path: String) {
@@ -91,9 +92,12 @@ object Speaker {
             player = MediaPlayer().apply {
                 setDataSource(path)
                 prepare()
+                setOnCompletionListener { AppState.speaking = false }
                 start()
             }
+            AppState.speaking = true
         } catch (_: Exception) {
+            AppState.speaking = false
         }
     }
 
