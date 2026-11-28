@@ -19,11 +19,11 @@ object Speaker {
     private const val DEFAULT_STYLE = "Say warmly and gently, with emotion, like a caring friend"
 
     /** null = sab theek, string = error message */
-    suspend fun speak(ctx: Context, text: String): String? {
+    suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
         val key = Prefs.get(ctx, "gemini_key")
         if (key.isBlank()) return "Settings mein Gemini API key daalo."
         val voice = Prefs.get(ctx, "gemini_voice").ifBlank { "Kore" }
-        val style = Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
+        val style = moodStyle ?: Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
 
         val result: Pair<File?, String?> = withContext(Dispatchers.IO) {
             try {

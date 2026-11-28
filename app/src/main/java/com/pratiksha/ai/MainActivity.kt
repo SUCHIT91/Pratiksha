@@ -53,6 +53,7 @@ fun PratikshaScreen() {
     var busy by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(true) }
+    var userMood by remember { mutableStateOf("") }
 
     var groqKey by remember { mutableStateOf(Prefs.get(context, "groq_key")) }
     var geminiKey by remember { mutableStateOf(Prefs.get(context, "gemini_key")) }
@@ -79,10 +80,11 @@ fun PratikshaScreen() {
             if (cmd != null) {
                 messages.add(Msg(false, cmd))
             } else {
-                val reply = AiClient.ask(context, text)
+                val (reply, mood) = AiClient.ask(context, text)
                 messages.add(Msg(false, reply))
-                if (voiceOn) {
-                    Speaker.speak(context, reply)?.let { messages.add(Msg(false, it)) }
+                if (mood.isNotBlank()) userMood = AiClient.moodLabel(mood)
+                if (voiceOn && mood.isNotBlank()) {
+                    Speaker.speak(context, reply, AiClient.styleFor(mood))?.let { messages.add(Msg(false, it)) }
                 }
             }
             busy = false
@@ -100,6 +102,13 @@ fun PratikshaScreen() {
             Column(modifier = Modifier.weight(1f)) {
                 Text(text = "$greeting, Suchit Bhai", color = Color(0xFFB0A8D6), fontSize = 14.sp)
                 Text(text = "Pratiksha", color = Color(0xFFD1B3FF), fontSize = 32.sp)
+                if (userMood.isNotBlank()) {
+                    Text(
+                        "Aapka mood: $userMood (andaaza hai)",
+                        color = Color(0xFFB0A8D6),
+                        fontSize = 13.sp
+                    )
+                }
             }
             Button(onClick = { voiceOn = !voiceOn }) {
                 Text(if (voiceOn) "Awaaz ON" else "Awaaz OFF")
