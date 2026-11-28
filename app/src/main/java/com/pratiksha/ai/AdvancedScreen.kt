@@ -42,6 +42,7 @@ private class AdvGroup(val title: String, val items: List<AdvItem>)
 @Composable
 fun AdvancedScreen(onDismiss: () -> Unit) {
     var showAppearance by remember { mutableStateOf(false) }
+    var showTheme by remember { mutableStateOf(false) }
     val context = LocalContext.current
     fun soon(name: String) = Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
     fun appInfo() {
@@ -53,7 +54,7 @@ fun AdvancedScreen(onDismiss: () -> Unit) {
 
     val groups = listOf(
         AdvGroup("LOOK AUR FEEL", listOf(
-            AdvItem("✦", "Theme", "Colours, font, text size aur corners") { showAppearance = true },
+            AdvItem("✦", "Theme", "Colours, font, text size aur corners") { showTheme = true },
             AdvItem("♥", "Appearance", "Orb style, colour aur size") { showAppearance = true },
             AdvItem("✧", "Behaviour", "Floating orb, echo guard, boot pe start") { soon("Behaviour") },
             AdvItem("✎", "Typing", "Editors mein insaan jaisi speed se typing") { soon("Typing") }
@@ -71,6 +72,7 @@ fun AdvancedScreen(onDismiss: () -> Unit) {
         ))
     )
 
+    if (showTheme) ThemeScreen(onDismiss = { showTheme = false })
     if (showAppearance) AppearanceScreen(onDismiss = { showAppearance = false })
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
