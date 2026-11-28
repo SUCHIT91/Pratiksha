@@ -43,7 +43,7 @@ private val Pink = Color(0xFFFF5C8A)
 private val Blue = Color(0xFF3B7BFF)
 private val ChatMine = Color(0xFF7C4DFF)
 private val ChatTheirs = Color(0xFF13233A)
-private const val GREETING = "Main Pratiksha hoon. Bolo, kaise help karun?"
+private const val GREETING = "Main Paruu hoon. Bolo, kaise help karun?"
 
 private fun clockNow() = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date())
 private fun dateNow() = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH).format(Date()).uppercase(Locale.ENGLISH)
