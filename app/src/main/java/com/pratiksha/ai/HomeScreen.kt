@@ -232,7 +232,7 @@ fun HomeScreen() {
                         .size(46.dp)
                         .clip(RoundedCornerShape(12.dp))
                         .background(Brush.linearGradient(listOf(Color(0xFF14516B), Color(0xFF1FB5C9))))
-                        .clickable { showSettings = true },
+                        .clickable { },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("P", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
@@ -248,7 +248,6 @@ fun HomeScreen() {
                 Spacer(Modifier.width(8.dp))
                 SmallBtn("NEW") { clearChat() }
                 Spacer(Modifier.width(8.dp))
-                SmallBtn("⚙") { showSettings = true }
             }
             Text(
                 dateNow(), color = Muted, fontSize = 12.sp, letterSpacing = 3.sp,
@@ -261,8 +260,17 @@ fun HomeScreen() {
         }
 
         // Beech ka hissa: sirf yahan scroll hota hai
-        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
-            if (tab == 0 && showArt) {
+        val artMode = tab == 0 && showArt
+        Box(
+            Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .padding(vertical = 8.dp)
+                .clip(RoundedCornerShape(16.dp))
+                .background(if (artMode) Color.Transparent else CardBg)
+                .padding(if (artMode) 0.dp else 10.dp)
+        ) {
+            if (artMode) {
                 ArtPanel(Modifier.fillMaxSize())
             } else {
                 LazyColumn(
