@@ -51,7 +51,7 @@ fun AppearanceScreen(onDismiss: () -> Unit) {
             ) {
                 ApSection("THEME", p)
                 Themes.all.forEach { t ->
-                    ThemeCard(t, selected = t.id == p) { ThemeState.select(context, t.id) }
+                    ThemeCard(t, selected = t.id == p.id) { ThemeState.select(context, t.id) }
                 }
                 ApSection("AUR", p)
                 ApItem("Orb style", "Glowing orb ka style, jald aayega", p) { soon("Orb style") }
