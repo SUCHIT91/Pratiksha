@@ -375,7 +375,7 @@ fun HomeScreen() {
     }
 
     if (showSettings) {
-        SettingsDialog(voiceOn = voiceOn, onVoice = { voiceOn = it }, onDismiss = { showSettings = false })
+        SettingsScreen(voiceOn = voiceOn, onVoice = { voiceOn = it }, onDismiss = { showSettings = false })
     }
     if (showNotes) {
         YaadeinDialog(onDismiss = { showNotes = false })
