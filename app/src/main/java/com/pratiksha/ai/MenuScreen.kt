@@ -8,13 +8,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -24,11 +32,26 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val MenuPink = Color(0xFFFF5C8A)
-private val MenuCard = Color(0xFF0A1420)
-private val MenuMuted = Color(0xFF7E95A3)
+private val PanelTop = Color(0xFFDDE8F8)
+private val PanelBottom = Color(0xFFCBDAF0)
+private val CardTop = Color(0xFFFBFCFF)
+private val CardBottom = Color(0xFFEBF1FA)
+private val Ink = Color(0xFF14233F)
+private val Sub = Color(0xFF5A6E8C)
+private val IconBlue = Color(0xFF2D63C8)
+private val SelTop = Color(0xFF6BBBFF)
+private val SelBottom = Color(0xFF3D86F2)
+private val DotOrange = Color(0xFFF08A1C)
 
-/** ≡ menu: Pratiksha ke sab sections ki list. */
+private class MenuEntry(
+    val icon: String,
+    val label: String,
+    val selected: Boolean = false,
+    val dot: Boolean = false,
+    val action: () -> Unit
+)
+
+/** ≡ menu: light 3D panel, Paruu ke sections aur items. */
 @Composable
 fun MenuScreen(
     onDismiss: () -> Unit,
@@ -37,6 +60,9 @@ fun MenuScreen(
     onYaadein: () -> Unit
 ) {
     val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+    val accessibilityOff = PratikshaControl.service == null
+
     fun soon(name: String) = Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
     fun openUrl(url: String) {
         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
@@ -45,92 +71,171 @@ fun MenuScreen(
         context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
+    val sections = listOf(
+        "HOME" to listOf(
+            MenuEntry("⌂", "Home", selected = true) { onHome(); onDismiss() },
+            MenuEntry("⌂", "Paruu Home") { onHome(); onDismiss() }
+        ),
+        "KAAM-KAAJ" to listOf(
+            MenuEntry("↗", "Markets") { soon("Markets") },
+            MenuEntry("▦", "Marketing") { soon("Marketing") },
+            MenuEntry("▤", "Documents") { soon("Documents") },
+            MenuEntry("▧", "Meri photos") { soon("Meri photos") },
+            MenuEntry("‹›", "Website / Coding") { soon("Website / Coding") },
+            MenuEntry("▣", "Terminal") { soon("Terminal") },
+            MenuEntry("◈", "Games with Paruu") { soon("Games") },
+            MenuEntry("◎", "Browser") { openUrl("https://www.google.com") },
+            MenuEntry("⚑", "Accessibility", dot = accessibilityOff) { openAccessibility() }
+        ),
+        "SYSTEM" to listOf(
+            MenuEntry("⚙", "Settings") { onDismiss(); onSettings() },
+            MenuEntry("⛨", "Paruu ke rules") { soon("Paruu ke rules") },
+            MenuEntry("⇄", "PC ⇄ Phone") { soon("PC ⇄ Phone") }
+        ),
+        "AUR" to listOf(
+            MenuEntry("⊡", "Privacy Policy") { soon("Privacy Policy") },
+            MenuEntry("ⓘ", "About") { soon("About") },
+            MenuEntry("★", "Upgrade") { soon("Upgrade") },
+            MenuEntry("🔔", "Notifications", dot = true) { soon("Notifications") }
+        )
+    )
+
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(
-            Modifier
-                .fillMaxSize()
-                .background(Color.Black)
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 20.dp, vertical = 12.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                Text(
-                    "✕", color = Color.White, fontSize = 22.sp,
-                    modifier = Modifier.clickable { onDismiss() }.padding(8.dp)
-                )
-            }
-            Row(
-                Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
-                verticalAlignment = Alignment.CenterVertically
+        Row(Modifier.fillMaxSize().background(Color(0x66000000))) {
+            Column(
+                Modifier
+                    .fillMaxHeight()
+                    .fillMaxWidth(0.80f)
+                    .shadow(18.dp, RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp))
+                    .clip(RoundedCornerShape(topEnd = 32.dp, bottomEnd = 32.dp))
+                    .background(Brush.verticalGradient(listOf(PanelTop, PanelBottom)))
+                    .statusBarsPadding()
+                    .navigationBarsPadding()
             ) {
-                Box(
-                    Modifier
-                        .size(64.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Brush.linearGradient(listOf(Color(0xFFE066B8), Color(0xFF1FD0DE)))),
-                    contentAlignment = Alignment.Center
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 22.dp, bottom = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("P", color = Color.White, fontSize = 28.sp, fontWeight = FontWeight.Bold)
+                    Box(
+                        Modifier
+                            .size(58.dp)
+                            .shadow(6.dp, RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Brush.linearGradient(listOf(Color(0xFFE066B8), Color(0xFF1FD0DE)))),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("P", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Spacer(Modifier.width(14.dp))
+                    Column {
+                        Text("Paruu", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.Bold)
+                        Text("by Barku AI", color = Sub, fontSize = 14.sp)
+                    }
                 }
-                Spacer(Modifier.width(14.dp))
-                Column {
-                    Text("Pratiksha AI", color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold)
-                    Text("Personal AI Assistant", color = MenuMuted, fontSize = 15.sp)
+
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp)
+                        .shadow(4.dp, RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(18.dp))
+                        .background(CardTop)
+                        .padding(horizontal = 16.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("⌕", color = IconBlue, fontSize = 22.sp)
+                    Spacer(Modifier.width(10.dp))
+                    TextField(
+                        value = query,
+                        onValueChange = { query = it },
+                        singleLine = true,
+                        placeholder = { Text("Settings me dhundo", color = Sub) },
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = Color.Transparent,
+                            unfocusedContainerColor = Color.Transparent,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            focusedTextColor = Ink,
+                            unfocusedTextColor = Ink,
+                            cursorColor = IconBlue
+                        ),
+                        modifier = Modifier.weight(1f)
+                    )
                 }
-            }
 
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                MenuSection("HOME")
-                MenuRow("⌂", "Home") { onHome(); onDismiss() }
-                MenuRow("›", "Pratiksha Home") { onHome(); onDismiss() }
+                Column(
+                    Modifier
+                        .weight(1f)
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 16.dp)
+                ) {
+                    sections.forEach { (title, entries) ->
+                        val shown = entries.filter {
+                            query.isBlank() || it.label.contains(query.trim(), ignoreCase = true)
+                        }
+                        if (shown.isNotEmpty()) {
+                            Text(
+                                title, color = Sub, fontSize = 13.sp, letterSpacing = 2.sp,
+                                modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp)
+                            )
+                            shown.forEach { entry ->
+                                MenuRow(entry)
+                            }
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
+                }
 
-                MenuSection("KAAM-KAAJ")
-                MenuRow("›", "Markets") { soon("Markets") }
-                MenuRow("›", "Marketing") { soon("Marketing") }
-                MenuRow("›", "Documents") { soon("Documents") }
-                MenuRow("›", "Meri photos") { soon("Meri photos") }
-                MenuRow("›", "Website / Coding") { soon("Website / Coding") }
-                MenuRow("◎", "Browser") { openUrl("https://www.google.com") }
-                MenuRow("›", "Accessibility") { openAccessibility() }
-
-                MenuSection("ASSISTANT")
-                MenuRow("✦", "Sub-agents") { soon("Sub-agents") }
-                MenuRow("›", "Skills") { soon("Skills") }
-                MenuRow("⚙", "Settings") { onDismiss(); onSettings() }
-                MenuRow("▣", "Yaadein") { onDismiss(); onYaadein() }
-
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0x22000000)))
                 Text(
-                    "Pratiksha AI • Pink Neon Edition",
-                    color = MenuMuted, fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 24.dp, bottom = 12.dp)
+                    "v5.2.67  ·  by Barku AI",
+                    color = Sub,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(horizontal = 20.dp, vertical = 14.dp)
                 )
             }
+            Box(Modifier.weight(1f).fillMaxHeight().clickable { onDismiss() })
         }
     }
 }
 
 @Composable
-private fun MenuSection(title: String) {
-    Text(
-        title, color = MenuMuted, fontSize = 13.sp, letterSpacing = 2.sp,
-        modifier = Modifier.padding(top = 18.dp, bottom = 8.dp, start = 4.dp)
-    )
-}
-
-@Composable
-private fun MenuRow(icon: String, label: String, onClick: () -> Unit) {
+private fun MenuRow(entry: MenuEntry) {
+    val sel = entry.selected
     Row(
         Modifier
             .fillMaxWidth()
             .padding(vertical = 5.dp)
-            .clip(RoundedCornerShape(18.dp))
-            .background(MenuCard)
-            .clickable { onClick() }
-            .padding(horizontal = 18.dp, vertical = 18.dp),
+            .shadow(if (sel) 10.dp else 4.dp, RoundedCornerShape(20.dp))
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                if (sel) Brush.horizontalGradient(listOf(SelTop, SelBottom))
+                else Brush.verticalGradient(listOf(CardTop, CardBottom))
+            )
+            .clickable { entry.action() }
+            .padding(horizontal = 18.dp, vertical = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(icon, color = MenuPink, fontSize = 18.sp, modifier = Modifier.width(34.dp))
-        Text(label, color = Color.White, fontSize = 18.sp)
+        Text(
+            entry.icon,
+            color = if (sel) Color.White else IconBlue,
+            fontSize = 19.sp,
+            modifier = Modifier.width(34.dp)
+        )
+        Text(
+            entry.label,
+            color = if (sel) Color.White else Ink,
+            fontSize = 17.sp,
+            fontWeight = if (sel) FontWeight.SemiBold else FontWeight.Normal,
+            modifier = Modifier.weight(1f)
+        )
+        if (entry.dot) {
+            Box(
+                Modifier
+                    .size(9.dp)
+                    .clip(CircleShape)
+                    .background(DotOrange)
+            )
+        }
     }
 }
