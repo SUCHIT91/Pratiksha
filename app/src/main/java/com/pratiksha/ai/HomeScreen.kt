@@ -198,6 +198,22 @@ fun HomeScreen() {
         else toast("Camera app nahi mila")
     }
 
+    if (tab == 3) {
+        ChatScreen(
+            messages = messages,
+            input = input,
+            onInput = { input = it },
+            onSend = { submit(input) },
+            onMic = { startVoice() },
+            onAttach = { fileLauncher.launch("*/*") },
+            onMenu = { showMenu = true },
+            onBell = { toast("Abhi koi notification nahi hai") },
+            onSpeak = { text -> scope.launch { Speaker.speak(context, text)?.let { toast(it) } } },
+            onHome = { tab = 0 },
+            onScan = { openCamera() },
+            onYaadein = { showNotes = true }
+        )
+    } else {
     Column(
         Modifier
             .fillMaxSize()
@@ -354,6 +370,8 @@ fun HomeScreen() {
                 onMic = { startVoice() }
             )
         }
+    }
+
     }
 
     if (showSettings) {
