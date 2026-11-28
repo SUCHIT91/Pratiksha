@@ -1,8 +1,18 @@
 package com.pratiksha.ai
 
+import android.Manifest
+import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Bundle
+import android.provider.MediaStore
 import android.provider.Settings
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -23,11 +33,12 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import org.json.JSONArray
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,6 +59,61 @@ private const val GREETING = "Main Paruu hoon. Bolo, kaise help karun?"
 private fun clockNow() = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date())
 private fun dateNow() = SimpleDateFormat("EEE, dd MMM", Locale.ENGLISH).format(Date()).uppercase(Locale.ENGLISH)
 
+/** Yaadein: phone mein hi save hote hain. */
+object Notes {
+    fun load(ctx: Context): MutableList<String> {
+        val arr = JSONArray(Prefs.get(ctx, "notes").ifBlank { "[]" })
+        return MutableList(arr.length()) { arr.getString(it) }
+    }
+
+    fun save(ctx: Context, list: List<String>) {
+        Prefs.set(ctx, "notes", JSONArray(list).toString())
+    }
+}
+
+/** Bol kar likhwana (Hindi). Permission pehle se di hui honi chahiye. */
+object VoiceInput {
+    private var recognizer: SpeechRecognizer? = null
+
+    fun listen(ctx: Context, onText: (String) -> Unit, onFail: (String) -> Unit) {
+        if (!SpeechRecognizer.isRecognitionAvailable(ctx)) {
+            onFail("Is phone par voice recognition available nahi hai.")
+            return
+        }
+        recognizer?.destroy()
+        val r = SpeechRecognizer.createSpeechRecognizer(ctx)
+        recognizer = r
+        r.setRecognitionListener(object : RecognitionListener {
+            override fun onResults(results: Bundle?) {
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty()
+                r.destroy()
+                recognizer = null
+                if (text.isNotBlank()) onText(text) else onFail("Kuch sunai nahi diya.")
+            }
+
+            override fun onError(error: Int) {
+                r.destroy()
+                recognizer = null
+                onFail("Voice error ($error). Dobara bolo.")
+            }
+
+            override fun onReadyForSpeech(params: Bundle?) {}
+            override fun onBeginningOfSpeech() {}
+            override fun onRmsChanged(rmsdB: Float) {}
+            override fun onBufferReceived(buffer: ByteArray?) {}
+            override fun onEndOfSpeech() {}
+            override fun onPartialResults(partialResults: Bundle?) {}
+            override fun onEvent(eventType: Int, params: Bundle?) {}
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+        }
+        r.startListening(intent)
+    }
+}
+
 @Composable
 fun HomeScreen() {
     val context = LocalContext.current
@@ -57,7 +123,12 @@ fun HomeScreen() {
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var tab by remember { mutableStateOf(0) } // 0 = Home, 3 = Chat
+    var showArt by remember { mutableStateOf(true) }
+    var fullscreen by remember { mutableStateOf(false) }
     var showSettings by remember { mutableStateOf(false) }
+    var showNotes by remember { mutableStateOf(false) }
+    var showGesture by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
     var voiceOn by remember { mutableStateOf(true) }
     var userMood by remember { mutableStateOf("") }
     var clock by remember { mutableStateOf(clockNow()) }
@@ -69,18 +140,17 @@ fun HomeScreen() {
         }
     }
 
-    val soon: (String) -> Unit = { name ->
-        Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
-    }
+    fun toast(msg: String) = Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
 
     fun clearChat() {
         messages.clear()
         messages.add(Msg(false, GREETING))
         userMood = ""
+        Speaker.stop()
     }
 
-    fun send() {
-        val text = input.trim()
+    fun submit(raw: String) {
+        val text = raw.trim()
         if (text.isEmpty() || busy) return
         input = ""
         messages.add(Msg(true, text))
@@ -99,142 +169,202 @@ fun HomeScreen() {
                 }
             }
             busy = false
-            listState.animateScrollToItem(messages.size - 1)
+            if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
         }
     }
 
+    fun listenNow() {
+        VoiceInput.listen(context, { text -> submit(text) }, { msg -> toast(msg) })
+    }
+
+    val micLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) listenNow() else toast("Mic ki permission do, tabhi bol kar likh paungi")
+    }
+
+    fun startVoice() {
+        val has = ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) ==
+            PackageManager.PERMISSION_GRANTED
+        if (has) listenNow() else micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    }
+
+    val fileLauncher = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) messages.add(Msg(true, "📎 File: ${uri.lastPathSegment ?: "file"}"))
+    }
+
+    fun openCamera() {
+        val i = Intent(MediaStore.ACTION_IMAGE_CAPTURE)
+        if (i.resolveActivity(context.packageManager) != null) context.startActivity(i)
+        else toast("Camera app nahi mila")
+    }
+
     Column(
-        modifier = Modifier
+        Modifier
             .fillMaxSize()
             .background(Brush.verticalGradient(listOf(BgTop, BgBottom)))
             .statusBarsPadding()
             .navigationBarsPadding()
-            .padding(horizontal = 20.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp)
     ) {
-        Row(Modifier.fillMaxWidth().padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("≡", color = Color.White, fontSize = 30.sp, modifier = Modifier.clickable { soon("Menu") })
-            Spacer(Modifier.weight(1f))
-            Text("Pratiksha", color = Color.White, fontSize = 22.sp)
-            Spacer(Modifier.weight(1f))
-            Text("🔔", fontSize = 22.sp)
-            Spacer(Modifier.width(14.dp))
-            Box(
-                modifier = Modifier
-                    .size(46.dp)
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF14516B), Color(0xFF1FB5C9))))
-                    .clickable { showSettings = true },
-                contentAlignment = Alignment.Center
-            ) {
-                Text("P", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        if (!fullscreen) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box {
+                    Text(
+                        "≡", color = Color.White, fontSize = 30.sp,
+                        modifier = Modifier.clickable { menuOpen = true }.padding(4.dp)
+                    )
+                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
+                        DropdownMenuItem(text = { Text("Settings") }, onClick = { menuOpen = false; showSettings = true })
+                        DropdownMenuItem(text = { Text("Yaadein") }, onClick = { menuOpen = false; showNotes = true })
+                        DropdownMenuItem(text = { Text("Update check karo") }, onClick = { menuOpen = false; UpdateManager.checkAndUpdate(context) })
+                        DropdownMenuItem(text = { Text("Naya chat") }, onClick = { menuOpen = false; clearChat() })
+                    }
+                }
+                Spacer(Modifier.weight(1f))
+                Text("Pratiksha", color = Color.White, fontSize = 22.sp)
+                Spacer(Modifier.weight(1f))
+                Text(
+                    "🔔", fontSize = 22.sp,
+                    modifier = Modifier.clickable { toast("Abhi koi notification nahi hai") }.padding(4.dp)
+                )
+                Spacer(Modifier.width(12.dp))
+                Box(
+                    Modifier
+                        .size(46.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(Brush.linearGradient(listOf(Color(0xFF14516B), Color(0xFF1FB5C9))))
+                        .clickable { showSettings = true },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("P", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("PRATIKSHA", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+                    Text("PERSONAL AI SYSTEM", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
+                }
+                Text(clock, color = Color.White, fontSize = 28.sp)
+                Spacer(Modifier.width(8.dp))
+                SmallBtn("NEW") { clearChat() }
+                Spacer(Modifier.width(8.dp))
+                SmallBtn("⚙") { showSettings = true }
+            }
+            Text(
+                dateNow(), color = Muted, fontSize = 12.sp, letterSpacing = 3.sp,
+                modifier = Modifier.padding(top = 4.dp)
+            )
+        } else {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+                SmallBtn("⛶ EXIT") { fullscreen = false }
             }
         }
 
-        if (tab == 0) {
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("PRATIKSHA", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-                        Text("PERSONAL AI SYSTEM", color = Muted, fontSize = 12.sp, letterSpacing = 3.sp)
-                    }
-                    Text(clock, color = Color.White, fontSize = 30.sp)
-                    Spacer(Modifier.width(10.dp))
-                    SmallBtn("NEW") { clearChat() }
-                    Spacer(Modifier.width(8.dp))
-                    SmallBtn("⚙") { showSettings = true }
+        // Beech ka hissa: sirf yahan scroll hota hai
+        Box(Modifier.weight(1f).fillMaxWidth().padding(vertical = 8.dp)) {
+            if (tab == 0 && showArt) {
+                ArtPanel(Modifier.fillMaxSize())
+            } else {
+                LazyColumn(
+                    state = listState,
+                    modifier = Modifier.fillMaxSize(),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(messages) { m -> ChatBubble(m) }
                 }
-                Text(
-                    dateNow(), color = Muted, fontSize = 13.sp, letterSpacing = 3.sp,
-                    modifier = Modifier.padding(top = 6.dp)
-                )
-                Spacer(Modifier.height(16.dp))
-                ArtPanel()
-                Spacer(Modifier.height(16.dp))
-                MoodCard(userMood, messages.size - 1)
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(60.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(Brush.horizontalGradient(listOf(Color(0xFF0E7C8F), Color(0xFF1FD0DE))))
-                            .clickable { tab = 3 },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("▶  START", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier
-                            .weight(1f)
-                            .height(60.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(CardBg)
-                            .clickable { clearChat() },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("■  TERMINATE", color = Pink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Spacer(Modifier.width(10.dp))
-                    Box(
-                        Modifier
-                            .size(60.dp)
-                            .clip(RoundedCornerShape(16.dp))
-                            .background(CardBg)
-                            .clickable { soon("Voice input") },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text("🎙", fontSize = 22.sp)
-                    }
-                }
-                Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Tile("◎", "VISUAL HUB", Modifier.weight(1f)) { soon("Visual hub") }
-                    Tile("◇", "GESTURE", Modifier.weight(1f)) { soon("Gesture") }
-                    Tile("⛶", "FULLSCREEN", Modifier.weight(1f)) { soon("Fullscreen") }
-                }
-                Spacer(Modifier.height(12.dp))
             }
-        } else {
-            LazyColumn(
-                state = listState,
-                modifier = Modifier.weight(1f).fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                items(messages) { m -> ChatBubble(m) }
+        }
+
+        if (!fullscreen) {
+            MoodCard(userMood, messages.size - 1)
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(Brush.horizontalGradient(listOf(Color(0xFF0E7C8F), Color(0xFF1FD0DE))))
+                        .clickable { tab = 3 },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("▶  START", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .weight(1f)
+                        .height(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(CardBg)
+                        .clickable { Speaker.stop(); tab = 0 },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("■  TERMINATE", color = Pink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                }
+                Spacer(Modifier.width(10.dp))
+                Box(
+                    Modifier
+                        .size(56.dp)
+                        .clip(RoundedCornerShape(16.dp))
+                        .background(CardBg)
+                        .clickable { startVoice() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("🎙", fontSize = 22.sp)
+                }
             }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                Tile("◎", if (showArt) "VISUAL HUB" else "CHAT VIEW", Modifier.weight(1f)) {
+                    showArt = !showArt
+                    tab = 0
+                }
+                Tile("◇", "GESTURE", Modifier.weight(1f)) { showGesture = true }
+                Tile("⛶", "FULLSCREEN", Modifier.weight(1f)) { fullscreen = true }
+            }
+            Spacer(Modifier.height(8.dp))
         }
 
         InputBar(
             value = input,
             onChange = { input = it },
-            onSend = { send() },
-            onMic = { soon("Voice input") }
+            onSend = { submit(input) },
+            onMic = { startVoice() },
+            onAttach = { fileLauncher.launch("*/*") }
         )
-        Row(
-            Modifier.fillMaxWidth().padding(top = 10.dp),
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                if (userMood.isBlank()) "MOOD: अपना मूड चुनें" else "MOOD: $userMood",
-                color = Muted, fontSize = 12.sp
+
+        if (!fullscreen) {
+            Row(
+                Modifier.fillMaxWidth().padding(top = 8.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    if (userMood.isBlank()) "MOOD: अपना मूड चुनें" else "MOOD: $userMood",
+                    color = Muted, fontSize = 11.sp
+                )
+                Text("BARKU 💗", color = Cyan, fontSize = 11.sp)
+                Text("PRATIKSHA AI", color = Muted, fontSize = 11.sp)
+            }
+            BottomNav(
+                tab = tab,
+                onHome = { tab = 0 },
+                onChat = { tab = 3 },
+                onScan = { openCamera() },
+                onYaadein = { showNotes = true },
+                onMic = { startVoice() }
             )
-            Text("BARKU 💗", color = Cyan, fontSize = 12.sp)
-            Text("PRATIKSHA AI", color = Muted, fontSize = 12.sp)
         }
-        BottomNav(
-            tab = tab,
-            onHome = { tab = 0 },
-            onChat = { tab = 3 },
-            onScan = { soon("Scan") },
-            onYaadein = { soon("Yaadein") },
-            onMic = { soon("Voice input") }
-        )
     }
 
     if (showSettings) {
         SettingsDialog(voiceOn = voiceOn, onVoice = { voiceOn = it }, onDismiss = { showSettings = false })
+    }
+    if (showNotes) {
+        YaadeinDialog(onDismiss = { showNotes = false })
+    }
+    if (showGesture) {
+        GestureDialog(onDismiss = { showGesture = false })
     }
 }
 
@@ -245,20 +375,20 @@ private fun SmallBtn(label: String, onClick: () -> Unit) {
             .clip(RoundedCornerShape(14.dp))
             .background(CardBg)
             .clickable { onClick() }
-            .padding(horizontal = 14.dp, vertical = 12.dp),
+            .padding(horizontal = 12.dp, vertical = 10.dp),
         contentAlignment = Alignment.Center
     ) {
-        Text(label, color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+        Text(label, color = Cyan, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     }
 }
 
 @Composable
-private fun ArtPanel() {
-    Column {
+private fun ArtPanel(modifier: Modifier) {
+    Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(330.dp)
+                .weight(1f)
                 .clip(RoundedCornerShape(6.dp))
                 .background(Brush.radialGradient(listOf(Color(0xFF1FB5C9), Color(0xFF0B3B6E), Color(0xFF030A18)))),
             contentAlignment = Alignment.BottomCenter
@@ -270,7 +400,7 @@ private fun ArtPanel() {
         }
         Text(
             "● SYSTEM ONLINE", color = Muted, fontSize = 13.sp, letterSpacing = 3.sp,
-            textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)
+            modifier = Modifier.padding(top = 8.dp)
         )
     }
 }
@@ -278,19 +408,19 @@ private fun ArtPanel() {
 @Composable
 private fun MoodCard(mood: String, replies: Int) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(CardBg).padding(14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("◉", color = Cyan, fontSize = 18.sp)
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-            Text("LOVE IS SPEAKING", color = Cyan, fontSize = 16.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Text("LOVE IS SPEAKING", color = Cyan, fontSize = 15.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
             Text(
                 if (mood.isBlank()) "Your AI companion is ready" else "Aapka mood: $mood (andaaza)",
-                color = Muted, fontSize = 14.sp
+                color = Muted, fontSize = 13.sp
             )
         }
-        Text("⚡ $replies", color = Cyan, fontSize = 16.sp)
+        Text("⚡ $replies", color = Cyan, fontSize = 15.sp)
     }
 }
 
@@ -298,31 +428,36 @@ private fun MoodCard(mood: String, replies: Int) {
 private fun Tile(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
     Column(
         modifier
-            .height(96.dp)
+            .height(72.dp)
             .clip(RoundedCornerShape(16.dp))
             .background(CardBg)
             .clickable { onClick() },
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        Text(icon, color = Cyan, fontSize = 22.sp)
-        Spacer(Modifier.height(6.dp))
-        Text(label, color = Muted, fontSize = 12.sp, letterSpacing = 2.sp)
+        Text(icon, color = Cyan, fontSize = 20.sp)
+        Text(label, color = Muted, fontSize = 10.sp, letterSpacing = 1.sp)
     }
 }
 
 @Composable
-private fun InputBar(value: String, onChange: (String) -> Unit, onSend: () -> Unit, onMic: () -> Unit) {
+private fun InputBar(
+    value: String,
+    onChange: (String) -> Unit,
+    onSend: () -> Unit,
+    onMic: () -> Unit,
+    onAttach: () -> Unit
+) {
     Row(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(start = 14.dp, end = 6.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(CardBg).padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text("📎", fontSize = 18.sp)
+        Text("📎", fontSize = 18.sp, modifier = Modifier.clickable { onAttach() }.padding(10.dp))
         TextField(
             value = value,
             onValueChange = onChange,
             singleLine = true,
-            placeholder = { Text("Talk to Pratiksha...", color = Muted) },
+            placeholder = { Text("Talk to Paruu...", color = Muted) },
             colors = TextFieldDefaults.colors(
                 focusedContainerColor = Color.Transparent,
                 unfocusedContainerColor = Color.Transparent,
@@ -334,8 +469,8 @@ private fun InputBar(value: String, onChange: (String) -> Unit, onSend: () -> Un
             ),
             modifier = Modifier.weight(1f)
         )
-        Text("🎤", fontSize = 18.sp, modifier = Modifier.clickable { onMic() }.padding(8.dp))
-        Text("➤", color = Pink, fontSize = 22.sp, modifier = Modifier.clickable { onSend() }.padding(8.dp))
+        Text("🎤", fontSize = 18.sp, modifier = Modifier.clickable { onMic() }.padding(10.dp))
+        Text("➤", color = Pink, fontSize = 22.sp, modifier = Modifier.clickable { onSend() }.padding(10.dp))
     }
 }
 
@@ -351,10 +486,10 @@ private fun BottomNav(
     Row(
         Modifier
             .fillMaxWidth()
-            .padding(top = 12.dp, bottom = 8.dp)
+            .padding(top = 10.dp)
             .clip(RoundedCornerShape(36.dp))
             .background(CardBg)
-            .padding(horizontal = 6.dp, vertical = 8.dp),
+            .padding(horizontal = 6.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceEvenly
     ) {
@@ -362,7 +497,7 @@ private fun BottomNav(
         NavItem("⌖", "Scan", false, onScan)
         Box(
             Modifier
-                .size(62.dp)
+                .size(60.dp)
                 .clip(CircleShape)
                 .background(Brush.verticalGradient(listOf(Blue, Color(0xFF1A4FC8))))
                 .clickable { onMic() },
@@ -383,7 +518,7 @@ private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () 
             .clip(RoundedCornerShape(24.dp))
             .background(if (selected) Blue else Color.Transparent)
             .clickable { onClick() }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 12.dp, vertical = 6.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Text(icon, color = c, fontSize = 20.sp)
@@ -407,6 +542,80 @@ private fun ChatBubble(m: Msg) {
                 .padding(12.dp)
         )
     }
+}
+
+@Composable
+private fun YaadeinDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    val notes = remember { mutableStateListOf<String>().apply { addAll(Notes.load(context)) } }
+    var draft by remember { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Yaadein") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (notes.isEmpty()) Text("Abhi koi yaad nahi hai.", color = Muted)
+                Column(
+                    Modifier.heightIn(max = 240.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    notes.forEachIndexed { i, n ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(n, modifier = Modifier.weight(1f), fontSize = 14.sp)
+                            TextButton(onClick = {
+                                notes.removeAt(i)
+                                Notes.save(context, notes)
+                            }) { Text("Hatao") }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = draft,
+                    onValueChange = { draft = it },
+                    label = { Text("Nayi yaad likho") },
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        if (draft.isNotBlank()) {
+                            notes.add(0, draft.trim())
+                            Notes.save(context, notes)
+                            draft = ""
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text("Save karo") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Band karo") } }
+    )
+}
+
+@Composable
+private fun GestureDialog(onDismiss: () -> Unit) {
+    val context = LocalContext.current
+    fun doAction(action: (PratikshaAccessibilityService) -> Unit) {
+        val svc = PratikshaControl.service
+        if (svc == null) {
+            Toast.makeText(context, "Pehle Phone control on karo", Toast.LENGTH_SHORT).show()
+        } else {
+            action(svc)
+        }
+        onDismiss()
+    }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Gesture") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = { doAction { it.goHome() } }, modifier = Modifier.fillMaxWidth()) { Text("Home") }
+                Button(onClick = { doAction { it.goBack() } }, modifier = Modifier.fillMaxWidth()) { Text("Back") }
+                Button(onClick = { doAction { it.openRecents() } }, modifier = Modifier.fillMaxWidth()) { Text("Recent apps") }
+                Button(onClick = { doAction { it.openNotifications() } }, modifier = Modifier.fillMaxWidth()) { Text("Notifications") }
+            }
+        },
+        confirmButton = { TextButton(onClick = onDismiss) { Text("Band karo") } }
+    )
 }
 
 @Composable
@@ -450,15 +659,11 @@ private fun SettingsDialog(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismi
                 Button(
                     onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Phone control on karo")
-                }
+                ) { Text("Phone control on karo") }
                 Button(
                     onClick = { UpdateManager.checkAndUpdate(context) },
                     modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Update check karo")
-                }
+                ) { Text("Update check karo") }
             }
         },
         confirmButton = {
@@ -467,9 +672,7 @@ private fun SettingsDialog(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismi
                 Prefs.set(context, "gemini_key", geminiKey)
                 Prefs.set(context, "gemini_voice", voice)
                 onDismiss()
-            }) {
-                Text("Save karo")
-            }
+            }) { Text("Save karo") }
         }
     )
 }
