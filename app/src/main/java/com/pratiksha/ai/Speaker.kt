@@ -77,6 +77,12 @@ object Speaker {
         return null
     }
 
+    fun stop() {
+        try { player?.stop() } catch (_: Exception) {}
+        player?.release()
+        player = null
+    }
+
     private fun play(path: String) {
         try {
             player?.release()
