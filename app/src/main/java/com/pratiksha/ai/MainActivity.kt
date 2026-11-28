@@ -6,35 +6,19 @@ import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.launch
@@ -69,6 +53,12 @@ fun PratikshaScreen() {
     }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
+    var showSettings by remember { mutableStateOf(false) }
+    var voiceOn by remember { mutableStateOf(true) }
+
+    var groqKey by remember { mutableStateOf(Prefs.get(context, "groq_key")) }
+    var elevenKey by remember { mutableStateOf(Prefs.get(context, "eleven_key")) }
+    var voiceId by remember { mutableStateOf(Prefs.get(context, "eleven_voice")) }
 
     val hour = Calendar.getInstance().get(Calendar.HOUR_OF_DAY)
     val greeting = when (hour) {
@@ -86,10 +76,18 @@ fun PratikshaScreen() {
         messages.add(Msg(true, text))
         busy = true
         scope.launch {
-            val reply = PratikshaActions.run(context, text) ?: AiClient.ask(text)
-            messages.add(Msg(false, reply))
+            val cmd = PratikshaActions.run(context, text)
+            if (cmd != null) {
+                messages.add(Msg(false, cmd))
+            } else {
+                val reply = AiClient.ask(context, text)
+                messages.add(Msg(false, reply))
+                if (voiceOn) {
+                    Speaker.speak(context, reply)?.let { messages.add(Msg(false, it)) }
+                }
+            }
             busy = false
-            listState.animateScrollToItem(messages.size - 1)
+            if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
         }
     }
 
@@ -99,13 +97,61 @@ fun PratikshaScreen() {
             .background(Brush.verticalGradient(listOf(Color(0xFF0B1026), Color(0xFF2A1450))))
             .padding(16.dp)
     ) {
-        Text(text = "$greeting, Suchit Bhai", color = Color(0xFFB0A8D6), fontSize = 14.sp)
-        Text(
-            text = "Pratiksha",
-            color = Color(0xFFD1B3FF),
-            fontSize = 32.sp,
-            modifier = Modifier.padding(bottom = 8.dp)
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(text = "$greeting, Suchit Bhai", color = Color(0xFFB0A8D6), fontSize = 14.sp)
+                Text(text = "Pratiksha", color = Color(0xFFD1B3FF), fontSize = 32.sp)
+            }
+            Button(onClick = { voiceOn = !voiceOn }) {
+                Text(if (voiceOn) "Awaaz ON" else "Awaaz OFF")
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(onClick = { showSettings = !showSettings }) {
+                Text("Settings")
+            }
+        }
+
+        if (showSettings) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = groqKey,
+                    onValueChange = { groqKey = it },
+                    label = { Text("Groq API key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = elevenKey,
+                    onValueChange = { elevenKey = it },
+                    label = { Text("ElevenLabs API key") },
+                    visualTransformation = PasswordVisualTransformation(),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = voiceId,
+                    onValueChange = { voiceId = it },
+                    label = { Text("Palak M Voice ID") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Button(
+                    onClick = {
+                        Prefs.set(context, "groq_key", groqKey)
+                        Prefs.set(context, "eleven_key", elevenKey)
+                        Prefs.set(context, "eleven_voice", voiceId)
+                        showSettings = false
+                    },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Save karo")
+                }
+            }
+        }
 
         if (!controlOn) {
             Button(
