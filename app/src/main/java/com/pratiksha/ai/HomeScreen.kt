@@ -53,6 +53,7 @@ private val CardBg = Color(0xFF0B1A26)
 private val Pink = Color(0xFFFF5C8A)
 private val Blue = Color(0xFF3B7BFF)
 private val ChatMine = Color(0xFF7C4DFF)
+private val UserBubble = Color(0xFF1ADDE8)
 private val ChatTheirs = Color(0xFF13233A)
 private const val GREETING = "Main Paruu hoon. Bolo, kaise help karun?"
 
@@ -239,7 +240,7 @@ fun HomeScreen() {
                 }
             }
 
-            Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (tab == 0) Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
                     Text("PRATIKSHA", color = Cyan, fontSize = 24.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
                     Text("PERSONAL AI SYSTEM", color = Muted, fontSize = 11.sp, letterSpacing = 2.sp)
@@ -249,7 +250,7 @@ fun HomeScreen() {
                 SmallBtn("NEW") { clearChat() }
                 Spacer(Modifier.width(8.dp))
             }
-            Text(
+            if (tab == 0) Text(
                 dateNow(), color = Muted, fontSize = 12.sp, letterSpacing = 3.sp,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -266,9 +267,7 @@ fun HomeScreen() {
                 .weight(1f)
                 .fillMaxWidth()
                 .padding(vertical = 8.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (artMode) Color.Transparent else CardBg)
-                .padding(if (artMode) 0.dp else 10.dp)
+                .background(Color.Transparent)
         ) {
             if (artMode) {
                 ArtPanel(Modifier.fillMaxSize())
@@ -283,7 +282,7 @@ fun HomeScreen() {
             }
         }
 
-        if (!fullscreen) {
+        if (!fullscreen && tab == 0) {
             MoodCard(userMood, messages.size - 1)
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -343,7 +342,7 @@ fun HomeScreen() {
         )
 
         if (!fullscreen) {
-            Row(
+            if (tab == 0) Row(
                 Modifier.fillMaxWidth().padding(top = 8.dp),
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
@@ -536,19 +535,40 @@ private fun NavItem(icon: String, label: String, selected: Boolean, onClick: () 
 
 @Composable
 private fun ChatBubble(m: Msg) {
-    Box(
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    Column(
         Modifier.fillMaxWidth(),
-        contentAlignment = if (m.mine) Alignment.CenterEnd else Alignment.CenterStart
+        horizontalAlignment = if (m.mine) Alignment.End else Alignment.Start
     ) {
-        Text(
-            m.text,
-            color = Color.White,
-            modifier = Modifier
-                .widthIn(max = 280.dp)
-                .clip(RoundedCornerShape(16.dp))
-                .background(if (m.mine) ChatMine else ChatTheirs)
-                .padding(12.dp)
-        )
+        Column(
+            Modifier
+                .widthIn(max = 300.dp)
+                .clip(RoundedCornerShape(18.dp))
+                .background(if (m.mine) UserBubble else ChatTheirs)
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
+            Text(
+                m.text,
+                color = if (m.mine) Color(0xFF031A22) else Color.White,
+                fontSize = 17.sp
+            )
+            if (!m.mine) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "🔊 सुनें",
+                    color = Pink,
+                    fontSize = 14.sp,
+                    modifier = Modifier.clickable {
+                        scope.launch {
+                            Speaker.speak(context, m.text)?.let {
+                                Toast.makeText(context, it, Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                )
+            }
+        }
     }
 }
 
