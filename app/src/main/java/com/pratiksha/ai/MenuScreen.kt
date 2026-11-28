@@ -32,16 +32,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val PanelTop = Color(0xFFDDE8F8)
-private val PanelBottom = Color(0xFFCBDAF0)
-private val CardTop = Color(0xFFFBFCFF)
-private val CardBottom = Color(0xFFEBF1FA)
-private val Ink = Color(0xFF14233F)
-private val Sub = Color(0xFF5A6E8C)
-private val IconBlue = Color(0xFF2D63C8)
-private val SelTop = Color(0xFF6BBBFF)
-private val SelBottom = Color(0xFF3D86F2)
-private val DotOrange = Color(0xFFF08A1C)
+private val PanelTop: Color get() = ThemeState.p.bgTop
+private val PanelBottom: Color get() = ThemeState.p.bgBottom
+private val CardTop: Color get() = ThemeState.p.cardTop
+private val CardBottom: Color get() = ThemeState.p.cardBottom
+private val Ink: Color get() = ThemeState.p.ink
+private val Sub: Color get() = ThemeState.p.sub
+private val IconBlue: Color get() = ThemeState.p.icon
+private val SelTop: Color get() = ThemeState.p.accentTop
+private val SelBottom: Color get() = ThemeState.p.accentBottom
+private val DotOrange: Color get() = ThemeState.p.dot
 
 private class MenuEntry(
     val icon: String,

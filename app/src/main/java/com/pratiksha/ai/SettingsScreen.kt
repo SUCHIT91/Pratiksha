@@ -30,16 +30,16 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val SBgTop = Color(0xFFDDE8F8)
-private val SBgBottom = Color(0xFFD2DFF3)
-private val SCardTop = Color(0xFFFBFCFF)
-private val SCardBottom = Color(0xFFEBF1FA)
-private val SInk = Color(0xFF14233F)
-private val SSub = Color(0xFF55688A)
-private val SIcon = Color(0xFF2D7BE0)
-private val SLine = Color(0x1F14233F)
-private val SBtnTop = Color(0xFF6BBBFF)
-private val SBtnBottom = Color(0xFF3D86F2)
+private val SBgTop: Color get() = ThemeState.p.bgTop
+private val SBgBottom: Color get() = ThemeState.p.bgBottom
+private val SCardTop: Color get() = ThemeState.p.cardTop
+private val SCardBottom: Color get() = ThemeState.p.cardBottom
+private val SInk: Color get() = ThemeState.p.ink
+private val SSub: Color get() = ThemeState.p.sub
+private val SIcon: Color get() = ThemeState.p.icon
+private val SLine: Color get() = ThemeState.p.line
+private val SBtnTop: Color get() = ThemeState.p.accentTop
+private val SBtnBottom: Color get() = ThemeState.p.accentBottom
 
 private class SItem(val icon: String, val title: String, val sub: String, val action: () -> Unit)
 private class SGroup(val title: String, val items: List<SItem>)

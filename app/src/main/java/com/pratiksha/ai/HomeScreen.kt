@@ -45,16 +45,16 @@ import java.util.Locale
 
 data class Msg(val mine: Boolean, val text: String)
 
-private val BgTop = Color(0xFF081426)
-private val BgBottom = Color(0xFF020710)
-private val Cyan = Color(0xFF2EE6F0)
-private val Muted = Color(0xFF6F8C9C)
-private val CardBg = Color(0xFF0B1A26)
-private val Pink = Color(0xFFFF5C8A)
-private val Blue = Color(0xFF3B7BFF)
-private val ChatMine = Color(0xFF7C4DFF)
-private val UserBubble = Color(0xFF1ADDE8)
-private val ChatTheirs = Color(0xFF13233A)
+private val BgTop: Color get() = ThemeState.p.bgTop
+private val BgBottom: Color get() = ThemeState.p.bgBottom
+private val Cyan: Color get() = ThemeState.p.highlight
+private val Muted: Color get() = ThemeState.p.sub
+private val CardBg: Color get() = ThemeState.p.cardBottom
+private val Pink: Color get() = ThemeState.p.pink
+private val Blue: Color get() = ThemeState.p.accentBottom
+private val ChatMine: Color get() = ThemeState.p.accentTop
+private val UserBubble: Color get() = ThemeState.p.accentTop
+private val ChatTheirs: Color get() = ThemeState.p.cardTop
 private const val GREETING = "Main Paruu hoon. Bolo, kaise help karun?"
 
 private fun clockNow() = SimpleDateFormat("HH:mm", Locale.ENGLISH).format(Date())

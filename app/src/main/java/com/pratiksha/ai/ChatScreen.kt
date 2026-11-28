@@ -32,18 +32,18 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val LtTop = Color(0xFFDDE8F8)
-private val LtBottom = Color(0xFFD2DFF3)
-private val LtChipTop = Color(0xFFFFFFFF)
-private val LtChipBottom = Color(0xFFE6EEF9)
-private val LtInk = Color(0xFF14233F)
-private val LtSoft = Color(0xFF55688A)
-private val LtFaint = Color(0xFF9AA9C4)
-private val LtBlueTop = Color(0xFF6BBBFF)
-private val LtBlueBot = Color(0xFF3D86F2)
-private val LtIcon = Color(0xFF26324F)
-private val LtDot = Color(0xFFC2306E)
-private val LtPink = Color(0xFFD9457A)
+private val LtTop: Color get() = ThemeState.p.bgTop
+private val LtBottom: Color get() = ThemeState.p.bgBottom
+private val LtChipTop: Color get() = ThemeState.p.cardTop
+private val LtChipBottom: Color get() = ThemeState.p.cardBottom
+private val LtInk: Color get() = ThemeState.p.ink
+private val LtSoft: Color get() = ThemeState.p.sub
+private val LtFaint: Color get() = ThemeState.p.sub
+private val LtBlueTop: Color get() = ThemeState.p.accentTop
+private val LtBlueBot: Color get() = ThemeState.p.accentBottom
+private val LtIcon: Color get() = ThemeState.p.icon
+private val LtDot: Color get() = ThemeState.p.dot
+private val LtPink: Color get() = ThemeState.p.pink
 
 /** Chat screen: light neumorphic theme, screenshot jaisa layout. */
 @Composable

@@ -12,7 +12,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -26,14 +26,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-private val AdvBgTop = Color(0xFFDDE8F8)
-private val AdvBgBottom = Color(0xFFD2DFF3)
-private val AdvCardTop = Color(0xFFFBFCFF)
-private val AdvCardBottom = Color(0xFFEBF1FA)
-private val AdvInk = Color(0xFF14233F)
-private val AdvSub = Color(0xFF55688A)
-private val AdvIcon = Color(0xFF2D7BE0)
-private val AdvLine = Color(0x1F14233F)
+private val AdvBgTop: Color get() = ThemeState.p.bgTop
+private val AdvBgBottom: Color get() = ThemeState.p.bgBottom
+private val AdvCardTop: Color get() = ThemeState.p.cardTop
+private val AdvCardBottom: Color get() = ThemeState.p.cardBottom
+private val AdvInk: Color get() = ThemeState.p.ink
+private val AdvSub: Color get() = ThemeState.p.sub
+private val AdvIcon: Color get() = ThemeState.p.icon
+private val AdvLine: Color get() = ThemeState.p.line
 
 private class AdvItem(val icon: String, val title: String, val sub: String, val action: () -> Unit)
 private class AdvGroup(val title: String, val items: List<AdvItem>)
@@ -41,6 +41,7 @@ private class AdvGroup(val title: String, val items: List<AdvItem>)
 /** Advanced: Settings ke andar. Jo features abhi nahi bane, unpar "jald aayega" dikhega. */
 @Composable
 fun AdvancedScreen(onDismiss: () -> Unit) {
+    var showAppearance by remember { mutableStateOf(false) }
     val context = LocalContext.current
     fun soon(name: String) = Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
     fun appInfo() {
@@ -52,8 +53,8 @@ fun AdvancedScreen(onDismiss: () -> Unit) {
 
     val groups = listOf(
         AdvGroup("LOOK AUR FEEL", listOf(
-            AdvItem("✦", "Theme", "Colours, font, text size aur corners") { soon("Theme") },
-            AdvItem("♥", "Appearance", "Orb style, colour aur size") { soon("Appearance") },
+            AdvItem("✦", "Theme", "Colours, font, text size aur corners") { showAppearance = true },
+            AdvItem("♥", "Appearance", "Orb style, colour aur size") { showAppearance = true },
             AdvItem("✧", "Behaviour", "Floating orb, echo guard, boot pe start") { soon("Behaviour") },
             AdvItem("✎", "Typing", "Editors mein insaan jaisi speed se typing") { soon("Typing") }
         )),
@@ -69,6 +70,8 @@ fun AdvancedScreen(onDismiss: () -> Unit) {
             AdvItem("📣", "Event triggers", "Wo khud se kya batati hai") { soon("Event triggers") }
         ))
     )
+
+    if (showAppearance) AppearanceScreen(onDismiss = { showAppearance = false })
 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(
