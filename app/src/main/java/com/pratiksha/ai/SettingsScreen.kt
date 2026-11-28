@@ -51,6 +51,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
     var query by remember { mutableStateOf("") }
     var showPersonal by remember { mutableStateOf(false) }
     var showVoice by remember { mutableStateOf(false) }
+    var showAdvanced by remember { mutableStateOf(false) }
 
     fun soon(name: String) = Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
     fun accessibility() {
@@ -82,7 +83,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
             SItem("☁", "Backup", "Apni yaadein aur chats export aur restore karo") { soon("Backup") }
         )),
         SGroup("SYSTEM", listOf(
-            SItem("⚙", "Advanced", "Behaviour, safety, permissions") { accessibility() },
+            SItem("⚙", "Advanced", "Behaviour, safety, permissions") { showAdvanced = true },
             SItem("⟳", "Update check karo", "GitHub se naya version dhoondho") { UpdateManager.checkAndUpdate(context) },
             SItem("🧩", "Optional", "Extra integrations, jaise Maps / Places") { soon("Optional") },
             SItem("⚡", "Battery saver", "Paruu chalte waqt battery kam kharch ho") { soon("Battery saver") }
@@ -186,6 +187,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
 
     if (showPersonal) PersonalDialog(onDismiss = { showPersonal = false })
     if (showVoice) VoiceDialog(voiceOn = voiceOn, onVoice = onVoice, onDismiss = { showVoice = false })
+    if (showAdvanced) AdvancedScreen(onDismiss = { showAdvanced = false })
 }
 
 @Composable
