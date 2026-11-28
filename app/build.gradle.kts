@@ -12,9 +12,28 @@ android {
         applicationId = "com.pratiksha.ai"
         minSdk = 26
         targetSdk = 34
-        versionCode = 1
-        versionName = "1.0"
-        buildConfigField("String", "AI_BACKEND_URL", "\"http://127.0.0.1:8000/chat\"")
+        versionCode = (project.findProperty("buildNumber") as String?)?.toIntOrNull() ?: 1
+        versionName = "1.0.$versionCode"
+    }
+
+    signingConfigs {
+        create("ci") {
+            val ks = System.getenv("KEYSTORE_PATH")
+            if (ks != null) {
+                storeFile = file(ks)
+                storePassword = System.getenv("KEYSTORE_PASS")
+                keyAlias = System.getenv("KEY_ALIAS")
+                keyPassword = System.getenv("KEY_PASS")
+            }
+        }
+    }
+
+    buildTypes {
+        debug {
+            if (System.getenv("KEYSTORE_PATH") != null) {
+                signingConfig = signingConfigs.getByName("ci")
+            }
+        }
     }
 
     buildFeatures {

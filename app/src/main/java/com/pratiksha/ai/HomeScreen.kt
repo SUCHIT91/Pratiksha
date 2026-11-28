@@ -453,6 +453,12 @@ private fun SettingsDialog(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismi
                 ) {
                     Text("Phone control on karo")
                 }
+                Button(
+                    onClick = { UpdateManager.checkAndUpdate(context) },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text("Update check karo")
+                }
             }
         },
         confirmButton = {
