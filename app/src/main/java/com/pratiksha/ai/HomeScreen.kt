@@ -438,23 +438,19 @@ private fun SmallBtn(label: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun ArtPanel(modifier: Modifier, online: Boolean) {
+private fun ArtPanel(modifier: Modifier, online: Boolean = true) {
+    val p = ThemeState.p
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
-        Box(
-            Modifier
-                .fillMaxWidth()
-                .weight(1f)
-                .clip(RoundedCornerShape(6.dp))
-                .background(Brush.radialGradient(listOf(Color(0xFF1FB5C9), Color(0xFF0B3B6E), Color(0xFF030A18)))),
-            contentAlignment = Alignment.BottomCenter
-        ) {
-            Text(
-                "PRATIKSHA", color = Cyan, fontSize = 26.sp, fontWeight = FontWeight.Bold,
-                letterSpacing = 10.sp, modifier = Modifier.padding(bottom = 18.dp)
-            )
+        Box(Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
+            Orb(style = OrbPrefs.style, modifier = Modifier.fillMaxHeight(0.92f).aspectRatio(1f))
         }
         Text(
-            if (online) "● SYSTEM ONLINE" else "● SYSTEM OFFLINE", color = Muted, fontSize = 13.sp, letterSpacing = 3.sp,
+            "PRATIKSHA", color = p.highlight, fontSize = 26.sp, fontWeight = FontWeight.Bold,
+            letterSpacing = 10.sp
+        )
+        Text(
+            if (online) "● SYSTEM ONLINE" else "● SYSTEM OFFLINE",
+            color = p.sub, fontSize = 13.sp, letterSpacing = 3.sp,
             modifier = Modifier.padding(top = 8.dp)
         )
     }

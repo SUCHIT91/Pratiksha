@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 
-/** Appearance: themes ki list. Tap karte hi poora app us theme mein badal jaata hai. */
+/** Appearance: themes, orb style aur text size. */
 @Composable
 fun AppearanceScreen(onDismiss: () -> Unit) {
     val context = LocalContext.current
@@ -53,8 +53,15 @@ fun AppearanceScreen(onDismiss: () -> Unit) {
                 Themes.all.forEach { t ->
                     ThemeCard(t, selected = t.id == p.id) { ThemeState.select(context, t.id) }
                 }
+
+                ApSection("ORB STYLE", p)
+                OrbStyles.forEach { (id, info) ->
+                    OrbCard(id, info.first, info.second, selected = OrbPrefs.style == id) {
+                        OrbPrefs.select(context, id)
+                    }
+                }
+
                 ApSection("AUR", p)
-                ApItem("Orb style", "Glowing orb ka style, jald aayega", p) { soon("Orb style") }
                 ApItem("Text size", "Chat ka font size, jald aayega", p) { soon("Text size") }
                 Spacer(Modifier.height(24.dp))
             }
@@ -93,6 +100,40 @@ private fun ThemeCard(t: Palette, selected: Boolean, onClick: () -> Unit) {
         Column(Modifier.weight(1f)) {
             Text(t.name, color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
             Text(t.note, color = p.sub, fontSize = 14.sp, lineHeight = 19.sp)
+        }
+        if (selected) {
+            Text("✓", color = p.highlight, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+        }
+    }
+}
+
+@Composable
+private fun OrbCard(id: String, name: String, note: String, selected: Boolean, onClick: () -> Unit) {
+    val p = ThemeState.p
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .padding(vertical = 6.dp)
+            .shadow(if (selected) 10.dp else 5.dp, RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(24.dp))
+            .background(Brush.verticalGradient(listOf(p.cardTop, p.cardBottom)))
+            .clickable { onClick() }
+            .padding(horizontal = 12.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(72.dp)
+                .clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(p.bgTop, p.bgBottom))),
+            contentAlignment = Alignment.Center
+        ) {
+            Orb(style = id, modifier = Modifier.size(64.dp))
+        }
+        Spacer(Modifier.width(14.dp))
+        Column(Modifier.weight(1f)) {
+            Text(name, color = p.ink, fontSize = 18.sp, fontWeight = FontWeight.SemiBold)
+            Text(note, color = p.sub, fontSize = 14.sp, lineHeight = 19.sp)
         }
         if (selected) {
             Text("✓", color = p.highlight, fontSize = 22.sp, fontWeight = FontWeight.Bold)

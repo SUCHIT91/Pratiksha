@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.Color
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        OrbPrefs.style = Prefs.get(this, "orb").ifBlank { "glass" }
         ThemeState.id = Prefs.get(this, "theme").ifBlank { "neo" }
         setContent {
             MaterialTheme(
