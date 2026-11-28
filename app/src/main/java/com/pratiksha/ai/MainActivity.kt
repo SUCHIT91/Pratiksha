@@ -3,8 +3,8 @@ package com.pratiksha.ai
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalDensity
@@ -29,9 +29,12 @@ class MainActivity : ComponentActivity() {
                         background = p.bgTop,
                         surface = p.cardTop
                     ),
-                    typography = Typography(defaultFontFamily = TextPrefs.family)
                 ) {
-                    HomeScreen()
+                    CompositionLocalProvider(
+                        LocalTextStyle provides LocalTextStyle.current.copy(fontFamily = TextPrefs.family)
+                    ) {
+                        HomeScreen()
+                    }
                 }
             }
         }
