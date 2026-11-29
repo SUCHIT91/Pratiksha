@@ -19,8 +19,8 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Hybrid awaaz. Chhote jawab Android awaaz mein, lambe jawab Gemini mein।
- * Gemini ka model khud chunta hai: jo kaam kare wahi save hota hai।
+ * Hybrid awaaz. Chhote jawab Android awaaz mein, lambe jawab Gemini mein.
+ * Gemini ka kaam karne wala model khud chunta hai aur phone mein save hota hai.
  */
 object Speaker {
     private var player: MediaPlayer? = null
@@ -34,7 +34,14 @@ object Speaker {
         "gemini-2.5-pro-preview-tts",
         "gemini-3.8-flash-lite-tts"
     )
-    private const val DEFAULT_STYLE = "Say warmly and gently, with emotion, like a caring friend"
+
+    /** Har awaaz ka base: natural, saaf, emotional female voice. */
+    private const val BASE_VOICE =
+        "Say the following in a natural, clear, warm and expressive young female voice, " +
+        "like a real caring friend, with natural pauses and genuine emotion, not robotic"
+    private const val DEFAULT_STYLE = "with a warm, friendly tone"
+    private const val DEFAULT_VOICE = "Aoede"
+    private const val CACHE_VERSION = "v2"
     private const val SHORT_LIMIT = 60
     private const val DAILY_LIMIT = 30
 
@@ -50,6 +57,8 @@ object Speaker {
                 val hi = Locale("hi", "IN")
                 val avail = tts?.isLanguageAvailable(hi) ?: TextToSpeech.LANG_NOT_SUPPORTED
                 tts?.language = if (avail >= TextToSpeech.LANG_AVAILABLE) hi else Locale.ENGLISH
+                tts?.setSpeechRate(0.95f)
+                tts?.setPitch(1.1f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                     override fun onStart(utteranceId: String?) { AppState.speaking = true }
                     override fun onDone(utteranceId: String?) { AppState.speaking = false }
@@ -75,13 +84,13 @@ object Speaker {
     private fun cacheFile(ctx: Context, voice: String, style: String, text: String): File {
         val dir = File(ctx.cacheDir, "tts").apply { mkdirs() }
         val hash = MessageDigest.getInstance("SHA-256")
-            .digest("$voice|$style|$text".toByteArray())
+            .digest("$CACHE_VERSION|$voice|$style|$text".toByteArray())
             .joinToString("") { "%02x".format(it) }
             .take(32)
         return File(dir, "$hash.wav")
     }
 
-    /** Gemini ke server se TTS-capable models ki list lo, phir PREFERRED order mein chunno। */
+    /** Gemini ke server se TTS models ki list lo, PREFERRED order mein chunno. */
     private fun pickModels(key: String, saved: String): List<String> {
         val available = mutableSetOf<String>()
         try {
@@ -117,9 +126,10 @@ object Speaker {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("x-goog-api-key", key)
         }
+        val prompt = "$BASE_VOICE, $style: $text"
         val body = JSONObject()
             .put("contents", JSONArray().put(
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", "$style: $text")))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
             ))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
@@ -138,7 +148,7 @@ object Speaker {
     suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
         val style = moodStyle ?: Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
         val key = Prefs.get(ctx, "gemini_key")
-        val voice = Prefs.get(ctx, "gemini_voice").ifBlank { "Kore" }
+        val voice = Prefs.get(ctx, "gemini_voice").ifBlank { DEFAULT_VOICE }
 
         if (text.length <= SHORT_LIMIT || key.isBlank()) {
             return withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
