@@ -322,7 +322,21 @@ fun HomeScreen() {
         }
 
         if (!fullscreen && tab == 0) {
-            MoodCard(userMood, messages.size - 1)
+            if (!controlOn) {
+                AccessBanner(onTap = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) })
+                Spacer(Modifier.height(8.dp))
+            }
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                PillBtn("♪", "Gaane", Modifier.weight(1f)) { toast("Gaane jald aayega") }
+                PillBtn("▤", "Padhai", Modifier.weight(1f)) { toast("Padhai jald aayega") }
+                PillBtn("✎", "Journal", Modifier.weight(1f)) { showNotes = true }
+            }
+            Spacer(Modifier.height(10.dp))
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                InfoCard("☀", "Mausam", "25°", "Clear", Modifier.weight(1f))
+                InfoCard("▦", "Aaj", dayNum(), dayName(), Modifier.weight(1f))
+                InfoCard("♥", "Mood", userMood.ifBlank { "Shaant" }, "Aap kaise ho?", Modifier.weight(1f))
+            }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -343,7 +357,7 @@ fun HomeScreen() {
                         .height(56.dp)
                         .clip(RoundedCornerShape(16.dp))
                         .background(CardBg)
-                        .clickable { Speaker.stop(); tab = 0 },
+                        .clickable { Speaker.stop(); live = false; tab = 0 },
                     contentAlignment = Alignment.Center
                 ) {
                     Text("■  TERMINATE", color = Pink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -359,15 +373,6 @@ fun HomeScreen() {
                 ) {
                     Text("🎙", fontSize = 22.sp)
                 }
-            }
-            Spacer(Modifier.height(10.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Tile("◎", if (showArt) "VISUAL HUB" else "CHAT VIEW", Modifier.weight(1f)) {
-                    showArt = !showArt
-                    tab = 0
-                }
-                Tile("◇", "GESTURE", Modifier.weight(1f)) { showGesture = true }
-                Tile("⛶", "FULLSCREEN", Modifier.weight(1f)) { fullscreen = true }
             }
             Spacer(Modifier.height(8.dp))
         }
@@ -745,3 +750,67 @@ private fun SettingsDialog(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismi
         }
     )
 }
+
+
+@Composable
+private fun AccessBanner(onTap: () -> Unit) {
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFE6EEF9))))
+            .clickable { onTap() }
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("⚠", color = Color(0xFFE08A1C), fontSize = 20.sp)
+        Spacer(Modifier.width(10.dp))
+        Text(
+            "Accessibility band hai, phone control nahi chalega. Chalu karne ke liye tap karo.",
+            color = Color(0xFF14233F), fontSize = 14.sp, modifier = Modifier.weight(1f)
+        )
+        Text("›", color = Color(0xFF55688A), fontSize = 22.sp)
+    }
+}
+
+@Composable
+private fun PillBtn(icon: String, label: String, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .height(52.dp)
+            .shadow(6.dp, RoundedCornerShape(26.dp))
+            .clip(RoundedCornerShape(26.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFBFCFF), Color(0xFFEBF1FA))))
+            .clickable { onClick() },
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(icon, color = Color(0xFF2D63C8), fontSize = 16.sp)
+        Spacer(Modifier.width(6.dp))
+        Text(label, color = Color(0xFF14233F), fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun InfoCard(icon: String, title: String, value: String, sub: String, modifier: Modifier) {
+    Column(
+        modifier
+            .height(120.dp)
+            .shadow(6.dp, RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(22.dp))
+            .background(Brush.verticalGradient(listOf(Color(0xFFFBFCFF), Color(0xFFEBF1FA))))
+            .padding(12.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(icon, color = Color(0xFF2D63C8), fontSize = 14.sp)
+            Spacer(Modifier.width(4.dp))
+            Text(title, color = Color(0xFF55688A), fontSize = 13.sp)
+        }
+        Spacer(Modifier.weight(1f))
+        Text(value, color = Color(0xFF14233F), fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text(sub, color = Color(0xFF55688A), fontSize = 12.sp)
+    }
+}
+
+private fun dayNum(): String = SimpleDateFormat("dd", Locale.ENGLISH).format(Date())
+private fun dayName(): String = SimpleDateFormat("EEE, MMM", Locale.ENGLISH).format(Date())
