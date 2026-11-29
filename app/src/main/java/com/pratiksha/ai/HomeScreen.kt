@@ -162,16 +162,10 @@ fun HomeScreen() {
         tab = 3
         busy = true
         scope.launch {
-            val cmd = PratikshaActions.run(context, text)
-            if (cmd != null) {
-                messages.add(Msg(false, cmd))
-            } else {
-                val (reply, mood) = AiClient.ask(context, text)
-                messages.add(Msg(false, reply))
-                if (mood.isNotBlank()) userMood = AiClient.moodLabel(mood)
-                if (voiceOn && mood.isNotBlank()) {
-                    Speaker.speak(context, reply, AiClient.styleFor(mood))?.let { messages.add(Msg(false, it)) }
-                }
+            val reply = Agent.run(context, text)
+            messages.add(Msg(false, reply))
+            if (voiceOn) {
+                Speaker.speak(context, reply)?.let { messages.add(Msg(false, it)) }
             }
             busy = false
             if (messages.isNotEmpty()) listState.animateScrollToItem(messages.size - 1)
