@@ -287,6 +287,7 @@ private fun PersonalDialog(onDismiss: () -> Unit) {
     var groq by remember { mutableStateOf(Prefs.get(context, "groq_key")) }
     var gemini by remember { mutableStateOf(Prefs.get(context, "gemini_key")) }
     var youtube by remember { mutableStateOf(Prefs.get(context, "youtube_key")) }
+    var gcp by remember { mutableStateOf(Prefs.get(context, "gcp_key")) }
 
     SDialogCard(
         title = "Personal",
@@ -296,6 +297,7 @@ private fun PersonalDialog(onDismiss: () -> Unit) {
             Prefs.set(context, "groq_key", groq)
             Prefs.set(context, "gemini_key", gemini)
             Prefs.set(context, "youtube_key", youtube)
+            Prefs.set(context, "gcp_key", gcp)
             onDismiss()
         }
     ) {
@@ -313,6 +315,12 @@ private fun PersonalDialog(onDismiss: () -> Unit) {
         OutlinedTextField(
             value = gemini, onValueChange = { gemini = it },
             label = { Text("Gemini API key") }, singleLine = true,
+            visualTransformation = PasswordVisualTransformation(),
+            modifier = Modifier.fillMaxWidth()
+        )
+        OutlinedTextField(
+            value = gcp, onValueChange = { gcp = it },
+            label = { Text("Google Cloud TTS key (natural awaaz ke liye)") }, singleLine = true,
             visualTransformation = PasswordVisualTransformation(),
             modifier = Modifier.fillMaxWidth()
         )

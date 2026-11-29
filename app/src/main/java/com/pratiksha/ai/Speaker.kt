@@ -198,6 +198,10 @@ object Speaker {
     suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
         val spoken = clean(text)
         if (spoken.isBlank()) return null
+        if (CloudVoice.available(ctx)) {
+            val cloudErr = CloudVoice.speak(ctx, spoken)
+            if (cloudErr == null) return null
+        }
         val key = Prefs.get(ctx, "gemini_key")
         val voice = Prefs.get(ctx, "gemini_voice").ifBlank { DEFAULT_VOICE }
 
@@ -269,7 +273,7 @@ object Speaker {
         AppState.speaking = false
     }
 
-    private fun play(path: String) {
+    fun play(path: String) {
         try {
             player?.release()
             player = MediaPlayer().apply {
