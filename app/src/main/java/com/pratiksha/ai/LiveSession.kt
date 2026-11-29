@@ -61,8 +61,10 @@ object LiveSession {
 
     /** Awaaz khatam hone tak ruko, taaki Paruu apni hi awaaz na sune. */
     private suspend fun waitWhileSpeaking() {
-        delay(300)
-        while (Speaker.isPlaying()) delay(200)
+        delay(400)
+        while (Speaker.isPlaying()) delay(150)
+        // Awaaz ki poonch (echo) khatam hone do, phir mic on karo
+        delay(1200)
     }
 
     /** Live loop. Cancel hone par ruk jata hai aur awaaz bhi band ho jati hai. */
@@ -77,6 +79,8 @@ object LiveSession {
         try {
             while (true) {
                 AppState.listening = true
+                // Mic tabhi on ho jab Paruu bilkul chup ho
+                while (Speaker.isPlaying()) delay(150)
                 val heard = listenOnce(ctx).trim()
                 AppState.listening = false
                 if (heard.isEmpty()) {
