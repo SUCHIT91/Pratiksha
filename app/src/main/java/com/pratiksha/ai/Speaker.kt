@@ -20,7 +20,7 @@ import java.util.Locale
 
 /**
  * Hybrid awaaz. Chhote jawab Android awaaz mein, lambe jawab Gemini mein.
- * Gemini ka kaam karne wala model khud chunta hai aur phone mein save hota hai.
+ * Gemini ko sirf jawab ka saaf text jaata hai, koi English instruction nahi।
  */
 object Speaker {
     private var player: MediaPlayer? = null
@@ -35,19 +35,21 @@ object Speaker {
         "gemini-3.8-flash-lite-tts"
     )
 
-    /** Har awaaz ka base: natural, saaf, emotional female voice. */
-    private const val BASE_VOICE =
-        "Say the following in a natural, clear, warm and expressive young female voice, " +
-        "like a real caring friend, with natural pauses and genuine emotion, not robotic"
-    private const val DEFAULT_STYLE = "with a warm, friendly tone"
     private const val DEFAULT_VOICE = "Aoede"
-    private const val CACHE_VERSION = "v2"
+    private const val CACHE_VERSION = "v3"
     private const val SHORT_LIMIT = 60
     private const val DAILY_LIMIT = 30
 
     private class GemErr(val code: Int) : Exception("code $code")
 
     fun init(ctx: Context) = ensureTts(ctx)
+
+    /** Emoji, markdown aur ajeeb symbols hatata hai, taaki awaaz mein glitch na aaye. */
+    fun clean(text: String): String {
+        val noMd = text.replace(Regex("[*#_`~>|\\[\\]{}<>\\\\^]"), " ")
+        val onlySpeech = noMd.replace(Regex("[^\\p{L}\\p{N}\\p{M}\\s.,!?'\"।-]"), " ")
+        return onlySpeech.replace(Regex("\\s+"), " ").trim()
+    }
 
     private fun ensureTts(ctx: Context) {
         if (tts != null) return
@@ -71,7 +73,7 @@ object Speaker {
     private fun androidSpeak(ctx: Context, text: String): String? {
         ensureTts(ctx)
         if (!ttsReady) return "Android awaaz engine abhi ready nahi hai. Dobara bolo."
-        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pr-" + System.currentTimeMillis())
+        tts?.speak(clean(text), TextToSpeech.QUEUE_FLUSH, null, "pr-" + System.currentTimeMillis())
         return null
     }
 
@@ -81,16 +83,15 @@ object Speaker {
     private fun bumpGemini(ctx: Context) =
         Prefs.set(ctx, "gem_count_" + todayKey(), (geminiUsedToday(ctx) + 1).toString())
 
-    private fun cacheFile(ctx: Context, voice: String, style: String, text: String): File {
+    private fun cacheFile(ctx: Context, voice: String, text: String): File {
         val dir = File(ctx.cacheDir, "tts").apply { mkdirs() }
         val hash = MessageDigest.getInstance("SHA-256")
-            .digest("$CACHE_VERSION|$voice|$style|$text".toByteArray())
+            .digest("$CACHE_VERSION|$voice|$text".toByteArray())
             .joinToString("") { "%02x".format(it) }
             .take(32)
         return File(dir, "$hash.wav")
     }
 
-    /** Gemini ke server se TTS models ki list lo, PREFERRED order mein chunno. */
     private fun pickModels(key: String, saved: String): List<String> {
         val available = mutableSetOf<String>()
         try {
@@ -116,7 +117,7 @@ object Speaker {
         return if (saved.isNotBlank() && saved in all) listOf(saved) + all.filter { it != saved } else all
     }
 
-    private fun geminiFetch(key: String, model: String, voice: String, style: String, text: String, out: File) {
+    private fun geminiFetch(key: String, model: String, voice: String, text: String, out: File) {
         val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
@@ -126,10 +127,9 @@ object Speaker {
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("x-goog-api-key", key)
         }
-        val prompt = "$BASE_VOICE, $style: $text"
         val body = JSONObject()
             .put("contents", JSONArray().put(
-                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", prompt)))
+                JSONObject().put("parts", JSONArray().put(JSONObject().put("text", text)))
             ))
             .put("generationConfig", JSONObject()
                 .put("responseModalities", JSONArray().put("AUDIO"))
@@ -144,24 +144,25 @@ object Speaker {
         out.writeBytes(wav(Base64.decode(data, Base64.DEFAULT), 24000))
     }
 
-    /** null = sab theek, string = chat mein dikhane wala message. */
+    /** moodStyle ab use nahi hota (glitch ki wajah tha), par purane call ke liye parameter rakha hai. */
     suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
-        val style = moodStyle ?: Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
+        val spoken = clean(text)
+        if (spoken.isBlank()) return null
         val key = Prefs.get(ctx, "gemini_key")
         val voice = Prefs.get(ctx, "gemini_voice").ifBlank { DEFAULT_VOICE }
 
-        if (text.length <= SHORT_LIMIT || key.isBlank()) {
-            return withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
+        if (spoken.length <= SHORT_LIMIT || key.isBlank()) {
+            return withContext(Dispatchers.Main) { androidSpeak(ctx, spoken) }
         }
 
-        val file = cacheFile(ctx, voice, style, text)
+        val file = cacheFile(ctx, voice, spoken)
         if (file.exists() && file.length() > 44) {
             withContext(Dispatchers.Main) { play(file.absolutePath) }
             return null
         }
 
         if (geminiUsedToday(ctx) >= DAILY_LIMIT) {
-            val err = withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
+            val err = withContext(Dispatchers.Main) { androidSpeak(ctx, spoken) }
             return err ?: "Aaj ki Gemini awaaz limit poori hui, Android awaaz se bol rahi hoon."
         }
 
@@ -169,7 +170,7 @@ object Speaker {
         var lastCode = 0
         for (model in models) {
             try {
-                withContext(Dispatchers.IO) { geminiFetch(key, model, voice, style, text, file) }
+                withContext(Dispatchers.IO) { geminiFetch(key, model, voice, spoken, file) }
                 Prefs.set(ctx, "tts_model", model)
                 bumpGemini(ctx)
                 withContext(Dispatchers.Main) { play(file.absolutePath) }
@@ -182,7 +183,7 @@ object Speaker {
             }
         }
 
-        val err = withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
+        val err = withContext(Dispatchers.Main) { androidSpeak(ctx, spoken) }
         return err ?: when (lastCode) {
             429 -> "Gemini quota khatam, Android awaaz se bol rahi hoon."
             0 -> "Internet ya Gemini se connect nahi hua, Android awaaz se bol rahi hoon."
