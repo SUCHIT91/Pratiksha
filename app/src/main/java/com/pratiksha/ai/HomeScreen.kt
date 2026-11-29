@@ -335,7 +335,7 @@ fun HomeScreen() {
             }
             Spacer(Modifier.height(10.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                InfoCard("☀", "Mausam", "25°", "Clear", Modifier.weight(1f))
+                WeatherCard(Modifier.weight(1f))
                 InfoCard("▦", "Aaj", dayNum(), dayName(), Modifier.weight(1f))
                 InfoCard("♥", "Mood", userMood.ifBlank { "Shaant" }, "Aap kaise ho?", Modifier.weight(1f))
             }
