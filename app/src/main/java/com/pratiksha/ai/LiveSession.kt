@@ -26,6 +26,7 @@ object LiveSession {
             }
             val r = SpeechRecognizer.createSpeechRecognizer(ctx)
             fun finish(text: String) {
+                restoreBeep(ctx)
                 r.destroy()
                 if (cont.isActive) cont.resume(text)
             }
@@ -51,6 +52,7 @@ object LiveSession {
                     }
                 }
             }
+            muteBeep(ctx)
             r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.micTag(ctx))
@@ -112,6 +114,32 @@ object LiveSession {
         } finally {
             AppState.listening = false
             Speaker.stop()
+        }
+    }
+
+    private var beepMuted = false
+
+    private fun muteBeep(ctx: Context) {
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+            if (!beepMuted) {
+                @Suppress("DEPRECATION")
+                am.setStreamMute(android.media.AudioManager.STREAM_SYSTEM, true)
+                beepMuted = true
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun restoreBeep(ctx: Context) {
+        try {
+            if (beepMuted) {
+                val am = ctx.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+                @Suppress("DEPRECATION")
+                am.setStreamMute(android.media.AudioManager.STREAM_SYSTEM, false)
+                beepMuted = false
+            }
+        } catch (_: Exception) {
         }
     }
 }
