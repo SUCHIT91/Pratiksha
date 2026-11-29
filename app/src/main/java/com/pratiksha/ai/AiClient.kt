@@ -35,7 +35,7 @@ object AiClient {
                 .put("model", "openai/gpt-oss-120b")
                 .put(
                     "messages", JSONArray()
-                        .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT + Lang.rule(ctx)))
+                        .put(JSONObject().put("role", "system").put("content", SYSTEM_PROMPT + Lang.rule(ctx) + MemoryCommands.context(ctx)))
                         .put(JSONObject().put("role", "user").put("content", message))
                 )
             conn.outputStream.use { it.write(payload.toString().toByteArray()) }

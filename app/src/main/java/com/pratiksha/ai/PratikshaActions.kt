@@ -13,6 +13,7 @@ import android.provider.Settings
 object PratikshaActions {
 
     fun run(context: Context, raw: String): String? {
+        MemoryCommands.handle(context, raw)?.let { return it }
         val t = raw.lowercase().trim()
         val svc = PratikshaControl.service
 
