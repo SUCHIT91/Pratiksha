@@ -135,6 +135,7 @@ fun HomeScreen() {
     var voiceOn by remember { mutableStateOf(true) }
     var live by remember { mutableStateOf(false) }
     var userMood by remember { mutableStateOf("") }
+    val controlOn = PratikshaControl.service != null
     var clock by remember { mutableStateOf(clockNow()) }
 
     LaunchedEffect(Unit) {
