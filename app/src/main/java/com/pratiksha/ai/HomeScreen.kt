@@ -117,6 +117,7 @@ object VoiceInput {
 
 @Composable
 fun HomeScreen() {
+    UpdatePrompt()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val listState = rememberLazyListState()
