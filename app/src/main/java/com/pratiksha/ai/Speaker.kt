@@ -73,6 +73,7 @@ object Speaker {
     private fun androidSpeak(ctx: Context, text: String): String? {
         ensureTts(ctx)
         if (!ttsReady) return "Android awaaz engine abhi ready nahi hai. Dobara bolo."
+        tts?.language = Lang.ttsLocale(ctx, text)
         tts?.speak(clean(text), TextToSpeech.QUEUE_FLUSH, null, "pr-" + System.currentTimeMillis())
         return null
     }

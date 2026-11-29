@@ -52,6 +52,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
     var showPersonal by remember { mutableStateOf(false) }
     var showVoice by remember { mutableStateOf(false) }
     var showAdvanced by remember { mutableStateOf(false) }
+    var showLang by remember { mutableStateOf(false) }
 
     fun soon(name: String) = Toast.makeText(context, "$name jald aayega", Toast.LENGTH_SHORT).show()
     fun accessibility() {
@@ -65,6 +66,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
         SGroup("ASSISTANT", listOf(
             SItem("♪", "Paruu", "Persona, bhasha") { soon("Persona") },
             SItem("🔊", "Voice engine", "Awaaz on/off aur voice chuno") { showVoice = true },
+            SItem("🌐", "Bhasha", "Hindi, English ya Marathi, ya Auto") { showLang = true },
             SItem("✪", "Skills", "Installed playbooks aur online skill store") { soon("Skills") },
             SItem("✦", "Sub-agents", "Coding models aur background agents") { soon("Sub-agents") }
         )),
@@ -188,6 +190,7 @@ fun SettingsScreen(voiceOn: Boolean, onVoice: (Boolean) -> Unit, onDismiss: () -
     if (showPersonal) PersonalDialog(onDismiss = { showPersonal = false })
     if (showVoice) VoiceDialog(voiceOn = voiceOn, onVoice = onVoice, onDismiss = { showVoice = false })
     if (showAdvanced) AdvancedScreen(onDismiss = { showAdvanced = false })
+    if (showLang) LanguageDialog(onDismiss = { showLang = false })
 }
 
 @Composable

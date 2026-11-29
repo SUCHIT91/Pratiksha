@@ -53,7 +53,7 @@ object LiveSession {
             }
             r.startListening(Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.micTag(ctx))
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             })
         }
