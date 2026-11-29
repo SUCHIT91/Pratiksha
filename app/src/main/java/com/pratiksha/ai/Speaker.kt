@@ -20,7 +20,7 @@ import java.util.Locale
 
 /**
  * Hybrid awaaz. Chhote jawab Android awaaz mein, lambe jawab Gemini mein.
- * Gemini ko sirf jawab ka saaf text jaata hai, koi English instruction nahi।
+ * Jo model ek baar kaam kare wahi save hota hai, taaki har baar list na mangni pade.
  */
 object Speaker {
     private var player: MediaPlayer? = null
@@ -36,7 +36,7 @@ object Speaker {
     )
 
     private const val DEFAULT_VOICE = "Aoede"
-    private const val CACHE_VERSION = "v3"
+    private const val CACHE_VERSION = "v4"
     private const val SHORT_LIMIT = 60
     private const val DAILY_LIMIT = 30
 
@@ -56,9 +56,6 @@ object Speaker {
         tts = TextToSpeech(ctx.applicationContext) { status ->
             ttsReady = status == TextToSpeech.SUCCESS
             if (ttsReady) {
-                val hi = Locale("hi", "IN")
-                val avail = tts?.isLanguageAvailable(hi) ?: TextToSpeech.LANG_NOT_SUPPORTED
-                tts?.language = if (avail >= TextToSpeech.LANG_AVAILABLE) hi else Locale.ENGLISH
                 tts?.setSpeechRate(0.95f)
                 tts?.setPitch(1.1f)
                 tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
@@ -93,7 +90,8 @@ object Speaker {
         return File(dir, "$hash.wav")
     }
 
-    private fun pickModels(key: String, saved: String): List<String> {
+    /** Sirf tab call hota hai jab saved model fail ho. */
+    private fun pickModels(key: String): List<String> {
         val available = mutableSetOf<String>()
         try {
             val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
@@ -115,7 +113,29 @@ object Speaker {
         val ordered = PREFERRED.filter { it in available }
         val rest = available.filter { it !in PREFERRED }
         val all = ordered + rest
-        return if (saved.isNotBlank() && saved in all) listOf(saved) + all.filter { it != saved } else all
+        return if (all.isNotEmpty()) all else PREFERRED
+    }
+
+    /** PCM ko even byte bana kar, kinaron par fade karke aur end par silence jod kar saaf karta hai. */
+    private fun fixPcm(raw: ByteArray, rate: Int): ByteArray {
+        val n = raw.size / 2
+        val s = IntArray(n) { i -> (raw[2 * i].toInt() and 0xFF) or (raw[2 * i + 1].toInt() shl 8) }
+        val fin = minOf(n, rate / 100)
+        for (i in 0 until fin) s[i] = s[i] * i / fin
+        val fout = minOf(n, rate * 4 / 100)
+        for (i in 0 until fout) {
+            val idx = n - fout + i
+            s[idx] = s[idx] * (fout - i) / fout
+        }
+        val pad = rate * 15 / 100
+        val total = n + pad
+        val out = ByteArray(total * 2)
+        for (i in 0 until n) {
+            val v = s[i]
+            out[2 * i] = (v and 0xFF).toByte()
+            out[2 * i + 1] = ((v shr 8) and 0xFF).toByte()
+        }
+        return out
     }
 
     private fun geminiFetch(key: String, model: String, voice: String, text: String, out: File) {
@@ -139,13 +159,27 @@ object Speaker {
         conn.outputStream.use { it.write(body.toString().toByteArray()) }
         if (conn.responseCode !in 200..299) throw GemErr(conn.responseCode)
         val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
-        val data = json.getJSONArray("candidates").getJSONObject(0)
+        val inline = json.getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0)
-            .getJSONObject("inlineData").getString("data")
-        out.writeBytes(wav(Base64.decode(data, Base64.DEFAULT), 24000))
+            .getJSONObject("inlineData")
+        val data = inline.getString("data")
+        val mime = inline.optString("mimeType")
+        val rate = Regex("rate=(\\d+)").find(mime)?.groupValues?.get(1)?.toIntOrNull() ?: 24000
+        out.writeBytes(wav(fixPcm(Base64.decode(data, Base64.DEFAULT), rate), rate))
     }
 
-    /** moodStyle ab use nahi hota (glitch ki wajah tha), par purane call ke liye parameter rakha hai. */
+    /** 0 = success, 429 / HTTP code, -1 = network ya koi aur error. */
+    private fun tryOne(key: String, model: String, voice: String, text: String, out: File): Int =
+        try {
+            geminiFetch(key, model, voice, text, out)
+            0
+        } catch (e: GemErr) {
+            e.code
+        } catch (_: Exception) {
+            -1
+        }
+
+    /** null = sab theek, string = chat mein dikhane wala message. */
     suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
         val spoken = clean(text)
         if (spoken.isBlank()) return null
@@ -167,27 +201,45 @@ object Speaker {
             return err ?: "Aaj ki Gemini awaaz limit poori hui, Android awaaz se bol rahi hoon."
         }
 
-        val models = withContext(Dispatchers.IO) { pickModels(key, Prefs.get(ctx, "tts_model")) }
+        val saved = Prefs.get(ctx, "tts_model")
+        var ok = false
         var lastCode = 0
-        for (model in models) {
-            try {
-                withContext(Dispatchers.IO) { geminiFetch(key, model, voice, spoken, file) }
-                Prefs.set(ctx, "tts_model", model)
-                bumpGemini(ctx)
-                withContext(Dispatchers.Main) { play(file.absolutePath) }
-                return null
-            } catch (e: GemErr) {
-                lastCode = e.code
-                if (e.code == 429) break
-            } catch (_: Exception) {
-                break
+
+        if (saved.isNotBlank()) {
+            val r = withContext(Dispatchers.IO) { tryOne(key, saved, voice, spoken, file) }
+            lastCode = r
+            if (r == 0) {
+                ok = true
+            } else if (r != 429) {
+                Prefs.set(ctx, "tts_model", "")
             }
+        }
+
+        if (!ok && lastCode != 429) {
+            val list = withContext(Dispatchers.IO) { pickModels(key) }
+            for (m in list) {
+                if (m == saved) continue
+                val r = withContext(Dispatchers.IO) { tryOne(key, m, voice, spoken, file) }
+                lastCode = r
+                if (r == 0) {
+                    Prefs.set(ctx, "tts_model", m)
+                    ok = true
+                    break
+                }
+                if (r == 429) break
+            }
+        }
+
+        if (ok) {
+            bumpGemini(ctx)
+            withContext(Dispatchers.Main) { play(file.absolutePath) }
+            return null
         }
 
         val err = withContext(Dispatchers.Main) { androidSpeak(ctx, spoken) }
         return err ?: when (lastCode) {
             429 -> "Gemini quota khatam, Android awaaz se bol rahi hoon."
-            0 -> "Internet ya Gemini se connect nahi hua, Android awaaz se bol rahi hoon."
+            -1 -> "Internet ya Gemini se connect nahi hua, Android awaaz se bol rahi hoon."
             else -> "Gemini awaaz nahi chali (code $lastCode), Android awaaz se bol rahi hoon."
         }
     }
