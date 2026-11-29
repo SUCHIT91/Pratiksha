@@ -19,16 +19,21 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Hybrid awaaz: chhote jawab Android ki free awaaz mein,
- * lambe/emotional jawab Gemini mein. Gemini ki awaaz cache hoti hai,
- * aur quota khatam hone par Android awaaz par apne aap switch hota hai.
+ * Hybrid awaaz. Chhote jawab Android awaaz mein, lambe jawab Gemini mein।
+ * Gemini ka model khud chunta hai: jo kaam kare wahi save hota hai।
  */
 object Speaker {
     private var player: MediaPlayer? = null
     private var tts: TextToSpeech? = null
     private var ttsReady = false
 
-    private const val MODEL = "gemini-2.5-flash-preview-tts"
+    private val PREFERRED = listOf(
+        "gemini-3.8-flash-tts",
+        "gemini-3.1-flash-tts-preview",
+        "gemini-2.5-flash-preview-tts",
+        "gemini-2.5-pro-preview-tts",
+        "gemini-3.8-flash-lite-tts"
+    )
     private const val DEFAULT_STYLE = "Say warmly and gently, with emotion, like a caring friend"
     private const val SHORT_LIMIT = 60
     private const val DAILY_LIMIT = 30
@@ -54,7 +59,6 @@ object Speaker {
         }
     }
 
-    /** Android awaaz. null = theek, string = error. */
     private fun androidSpeak(ctx: Context, text: String): String? {
         ensureTts(ctx)
         if (!ttsReady) return "Android awaaz engine abhi ready nahi hai. Dobara bolo."
@@ -77,8 +81,34 @@ object Speaker {
         return File(dir, "$hash.wav")
     }
 
-    private fun geminiFetch(key: String, voice: String, style: String, text: String, out: File) {
-        val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$MODEL:generateContent")
+    /** Gemini ke server se TTS-capable models ki list lo, phir PREFERRED order mein chunno। */
+    private fun pickModels(key: String, saved: String): List<String> {
+        val available = mutableSetOf<String>()
+        try {
+            val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models?pageSize=200")
+                .openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 30_000
+                setRequestProperty("x-goog-api-key", key)
+            }
+            if (conn.responseCode in 200..299) {
+                val arr = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                    .optJSONArray("models") ?: JSONArray()
+                for (i in 0 until arr.length()) {
+                    val n = arr.getJSONObject(i).optString("name").removePrefix("models/")
+                    if (n.contains("tts")) available.add(n)
+                }
+            }
+        } catch (_: Exception) {
+        }
+        val ordered = PREFERRED.filter { it in available }
+        val rest = available.filter { it !in PREFERRED }
+        val all = ordered + rest
+        return if (saved.isNotBlank() && saved in all) listOf(saved) + all.filter { it != saved } else all
+    }
+
+    private fun geminiFetch(key: String, model: String, voice: String, style: String, text: String, out: File) {
+        val conn = (URL("https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent")
             .openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             doOutput = true
@@ -104,7 +134,7 @@ object Speaker {
         out.writeBytes(wav(Base64.decode(data, Base64.DEFAULT), 24000))
     }
 
-    /** null = sab theek, string = info/error message chat mein dikhane ke liye. */
+    /** null = sab theek, string = chat mein dikhane wala message. */
     suspend fun speak(ctx: Context, text: String, moodStyle: String? = null): String? {
         val style = moodStyle ?: Prefs.get(ctx, "gemini_style").ifBlank { DEFAULT_STYLE }
         val key = Prefs.get(ctx, "gemini_key")
@@ -125,21 +155,28 @@ object Speaker {
             return err ?: "Aaj ki Gemini awaaz limit poori hui, Android awaaz se bol rahi hoon."
         }
 
-        return try {
-            withContext(Dispatchers.IO) { geminiFetch(key, voice, style, text, file) }
-            bumpGemini(ctx)
-            withContext(Dispatchers.Main) { play(file.absolutePath) }
-            null
-        } catch (e: GemErr) {
-            val err = withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
-            err ?: if (e.code == 429) {
-                "Gemini quota khatam, Android awaaz se bol rahi hoon."
-            } else {
-                "Gemini error (${e.code}), Android awaaz se bol rahi hoon."
+        val models = withContext(Dispatchers.IO) { pickModels(key, Prefs.get(ctx, "tts_model")) }
+        var lastCode = 0
+        for (model in models) {
+            try {
+                withContext(Dispatchers.IO) { geminiFetch(key, model, voice, style, text, file) }
+                Prefs.set(ctx, "tts_model", model)
+                bumpGemini(ctx)
+                withContext(Dispatchers.Main) { play(file.absolutePath) }
+                return null
+            } catch (e: GemErr) {
+                lastCode = e.code
+                if (e.code == 429) break
+            } catch (_: Exception) {
+                break
             }
-        } catch (e: Exception) {
-            val err = withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
-            err ?: "Internet ya Gemini se connect nahi hua, Android awaaz se bol rahi hoon."
+        }
+
+        val err = withContext(Dispatchers.Main) { androidSpeak(ctx, text) }
+        return err ?: when (lastCode) {
+            429 -> "Gemini quota khatam, Android awaaz se bol rahi hoon."
+            0 -> "Internet ya Gemini se connect nahi hua, Android awaaz se bol rahi hoon."
+            else -> "Gemini awaaz nahi chali (code $lastCode), Android awaaz se bol rahi hoon."
         }
     }
 
@@ -168,7 +205,6 @@ object Speaker {
         }
     }
 
-    /** Gemini ka raw PCM audio WAV header ke saath. */
     private fun wav(pcm: ByteArray, rate: Int): ByteArray {
         val out = ByteArrayOutputStream()
         val channels = 1
