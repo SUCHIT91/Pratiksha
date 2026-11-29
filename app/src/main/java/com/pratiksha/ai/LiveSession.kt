@@ -32,7 +32,14 @@ object LiveSession {
             }
             r.setRecognitionListener(object : RecognitionListener {
                 override fun onResults(results: Bundle?) {
-                    finish(results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull().orEmpty())
+                    val list = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION).orEmpty()
+                    val scores = results?.getFloatArray(SpeechRecognizer.CONFIDENCE_SCORES)
+                    var best = list.firstOrNull().orEmpty()
+                    if (scores != null && scores.size == list.size && scores.isNotEmpty()) {
+                        val i = scores.indices.maxByOrNull { scores[it] } ?: 0
+                        best = list[i]
+                    }
+                    finish(best)
                 }
                 override fun onError(error: Int) = finish("")
                 override fun onReadyForSpeech(params: Bundle?) {}
@@ -57,6 +64,10 @@ object LiveSession {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, Lang.micTag(ctx))
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 5)
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, Lang.micTag(ctx))
+                putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, ctx.packageName)
             })
         }
     }
