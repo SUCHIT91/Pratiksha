@@ -51,6 +51,8 @@ object Speaker {
         return onlySpeech.replace(Regex("\\s+"), " ").trim()
     }
 
+    private var pending: Pair<Context, String>? = null
+
     private fun ensureTts(ctx: Context) {
         if (tts != null) return
         tts = TextToSpeech(ctx.applicationContext) { status ->
@@ -63,15 +65,28 @@ object Speaker {
                     override fun onDone(utteranceId: String?) { AppState.speaking = false }
                     override fun onError(utteranceId: String?) { AppState.speaking = false }
                 })
+                pending?.let { (c, t) ->
+                    pending = null
+                    speakNow(c, t)
+                }
             }
         }
     }
 
+    private fun speakNow(ctx: Context, text: String) {
+        tts?.language = Lang.ttsLocale(ctx, text)
+        tts?.speak(text, TextToSpeech.QUEUE_FLUSH, null, "pr-" + System.currentTimeMillis())
+    }
+
+    /** Engine ready na ho to text queue mein rakhta hai, error nahi dikhata. */
     private fun androidSpeak(ctx: Context, text: String): String? {
         ensureTts(ctx)
-        if (!ttsReady) return "Android awaaz engine abhi ready nahi hai. Dobara bolo."
-        tts?.language = Lang.ttsLocale(ctx, text)
-        tts?.speak(clean(text), TextToSpeech.QUEUE_FLUSH, null, "pr-" + System.currentTimeMillis())
+        val clean = clean(text)
+        if (ttsReady) {
+            speakNow(ctx, clean)
+        } else {
+            pending = Pair(ctx.applicationContext, clean)
+        }
         return null
     }
 
